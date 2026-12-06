@@ -45,6 +45,7 @@ RESULTS_DIR="${RESULTS_DIR:-$REPO/results}"
 
 export HF_HOME
 export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+export USE_HUB_KERNELS=NO   # transformers 5 would otherwise fetch kernels from the Hub on CUDA
 export PYTHONUNBUFFERED=1 TOKENIZERS_PARALLELISM=false
 # shellcheck disable=SC1091
 source "$MASINTERP_VENV/bin/activate"
