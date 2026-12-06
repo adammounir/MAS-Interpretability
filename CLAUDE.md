@@ -19,12 +19,14 @@ All definitions, notation and hypotheses are in `docs/method.md`.
 - `docs/roadmap.md` - stages and acceptance criteria.
 - `docs/decisions.md` - design decisions (append-only) and open technical questions.
 - `docs/related_work.md` - references.
+- `docs/figures.md` - figure style (colours and their roles, shapes, type); every figure follows it.
 - `docs/reports/` - one summary per finished stage.
 
 ## Repository layout
 - `src/masinterp/` - the library (target design in `docs/architecture.md`, built in roadmap stage M1).
 - `experiments/configs/*.yaml` - one file per experiment, immutable once results exist.
 - `notebooks/` - exploration and prototypes; nothing in `src/` imports them.
+- `figures/` - TikZ diagram sources (`src/`) and the shared diagram style (`style/figstyle.tex`).
 - `tests/` - default tests run on CPU, offline, with a mock backend; `tests/slow/` (small real model); `tests/gpu/`.
 - `results/`, `data/`, `.cache/` - gitignored; never commit outputs, datasets or model weights.
 
@@ -54,6 +56,7 @@ All definitions, notation and hypotheses are in `docs/method.md`.
 - Prompt templates (input builder Φ) are versioned: any change bumps `protocol_version` and gets an entry in `docs/decisions.md`.
 - A new dependency is justified in `docs/decisions.md`.
 - Before committing: `ruff check .` and `pytest -q` pass. Small commits with prefixes `feat:`, `fix:`, `test:`, `docs:`, `exp:`; one branch per change, merged through pull requests.
+- Figures use the house style (`docs/figures.md`): `masinterp.analysis.style` for plots, `figures/style/figstyle.tex` for diagrams; no ad-hoc colours.
 - Code, comments and docs in English.
 
 ## Reproducibility rules

@@ -1,0 +1,18 @@
+\documentclass[tikz,border=6pt]{standalone}
+\input{../style/figstyle}
+% Reference figure for the house style (docs/figures.md): a panel with a title tab,
+% one box per agent (light tint of its colour), black arrows, a verdict on the right.
+\begin{document}
+\begin{tikzpicture}
+  \node[box=cA, text width=2.6cm, align=left, font=\scriptsize] (A) at (0,0) {\textbf{Agent 1}, round 0\ans{\hl{Yes}}};
+  \node[box=cB, text width=2.6cm, align=left, font=\scriptsize] (B) at (4.2,0) {\textbf{Agent 2} reads Agent 1\ans{\relay{Yes}}};
+  \node[box=cC, text width=2.6cm, align=left, font=\scriptsize] (C) at (8.4,0) {\textbf{Agent 3} reads only Agent 2\ans{Yes \;\okmark}};
+  \draw[flow] (A) -- node[above, note]{round 1} (B);
+  \draw[flow] (B) -- node[above, note]{round 2} (C);
+  \node[ok, anchor=west, align=left] at (10.3,0) {correct decision};
+  \begin{scope}[on background layer]
+    \node[panel, fit={(A) (B) (C) (12.9,0)}] (P) {};
+  \end{scope}
+  \node[tab, anchor=south west] at (P.north west) {(a) Chain $1\to2\to3$};
+\end{tikzpicture}
+\end{document}
