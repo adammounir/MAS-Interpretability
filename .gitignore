@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+dist/
+build/
+
+# Data, results, caches, weights
+data/
+results/
+.cache/
+wandb/
+*.pt
+*.safetensors
+*.bin
+
+# Secrets and personal settings
+.env
+.env.*
+CLAUDE.local.md
+
+# Notebooks checkpoints
+.ipynb_checkpoints/
+
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+
+# OS
+.DS_Store
+
+# Cluster logs
+slurm-*.out
+logs/

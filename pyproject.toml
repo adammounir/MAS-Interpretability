@@ -1,0 +1,47 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "masinterp"
+version = "0.0.1"
+description = "Attribution and mechanisms of influence in LLM multi-agent debates"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [
+  { name = "Adam Mounir" },
+  { name = "Sreevalli Yelisetti" },
+  { name = "Kishan Chilakalapalli" },
+]
+dependencies = [
+  "numpy>=1.26",
+  "pandas>=2.1",
+  "pydantic>=2.5",
+  "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.5"]
+hf = ["torch>=2.3", "transformers>=4.56", "accelerate>=0.33", "datasets>=2.20"]
+notebook = ["jupyterlab>=4.0", "ipykernel>=6.29", "papermill>=2.6", "matplotlib>=3.8"]
+quant = ["bitsandbytes>=0.43"]
+whitebox = ["nnsight>=0.3"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/masinterp"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not slow and not gpu'"
+markers = [
+  "slow: downloads and runs a small real model",
+  "gpu: needs a CUDA GPU",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["docs", "notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
