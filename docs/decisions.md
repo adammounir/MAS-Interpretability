@@ -21,6 +21,7 @@ Format: `D-xxx - decision. Rationale.`
 - **D-015** - Answers with a low Yes/No mass are never excluded; the share of answers with mass < 0.5 is reported per model and round.
 - **D-016** - `protocol_version = 1` is the input builder of the prototype notebook (system prompt, four answered examples, round-t template with `Agent j (round r): answer`), unchanged. Agents are named Agent 1..3 in prompts, never by their model.
 - **D-017** - Until the defense (10 December), phase-1 runs use the notebook `notebooks/debate_phase1_cluster.ipynb` run with papermill; the package (M1) comes after. The notebook keeps one model on the accelerator at a time (loop round -> model -> every schedule and question, round 0 shared), so one 24 GB GPU is enough for a 7-9B model in bf16; it stops if a model is offloaded to CPU or disk, saves each step (round, model) and resumes from saved steps.
+- **D-018** - BoolQ comes from `google/boolq`, split `validation` (3270 questions, the standard evaluation split), read from the local cache with no fallback; supersedes the BoolQ part of D-014. Evaluation and calibration questions come from one seeded permutation of this split, as for StrategyQA.
 
 ## Open technical questions
 - **Q-001** Models that fit the cluster's GPUs: 7-9B in 4-bit vs 3-4B in bf16 (see `docs/compute.md`).
