@@ -22,6 +22,7 @@ Format: `D-xxx - decision. Rationale.`
 - **D-016** - `protocol_version = 1` is the input builder of the prototype notebook (system prompt, four answered examples, round-t template with `Agent j (round r): answer`), unchanged. Agents are named Agent 1..3 in prompts, never by their model.
 - **D-017** - Until the defense (10 December), phase-1 runs use the notebook `notebooks/debate_phase1_cluster.ipynb` run with papermill; the package (M1) comes after. The notebook keeps one model on the accelerator at a time (loop round -> model -> every schedule and question, round 0 shared), so one 24 GB GPU is enough for a 7-9B model in bf16; it stops if a model is offloaded to CPU or disk, saves each step (round, model) and resumes from saved steps.
 - **D-018** - BoolQ comes from `google/boolq`, split `validation` (3270 questions, the standard evaluation split), read from the local cache with no fallback; supersedes the BoolQ part of D-014. Evaluation and calibration questions come from one seeded permutation of this split, as for StrategyQA.
+- **D-019** - On the DCE cluster, phase-1 runs load the three `main_open` models in 4-bit NF4 (bitsandbytes, no double quantization, compute in bf16), with the same settings for every agent (`LOAD_IN_4BIT=True`), and run on the `sh` nodes (RTX 3080, 10 GB, partition `gpu_prod_long`). The largest GPU of the cluster has 16 GB (RTX 5080) and a node has 30 GB of RAM: Granite-3.1-8B does not fit in bf16 (15.2 GiB of weights) and the three models cannot be kept in CPU RAM (~44 GB). Answers Q-001 for this cluster and supersedes, for it, the "one 24 GB GPU, bf16" part of D-017. The quantization is stored in `run_meta.json`, the run name (`_4bit`) and `summary.md`, and is reported with every result. Phase 2 (activations, interventions) needs unquantized weights and will need another solution. Phase 1 will be run again in bf16 on the same models as soon as a GPU of 24 GB or more is available, so that phase 1 corresponds to the models studied in phase 2.
 
 ## Open technical questions
 - **Q-001** Models that fit the cluster's GPUs: 7-9B in 4-bit vs 3-4B in bf16 (see `docs/compute.md`).
@@ -33,3 +34,4 @@ Format: `D-xxx - decision. Rationale.`
 
 ## Pre-registrations
 (before each large run: hypothesis, metric, threshold, sample size, analysis)
+
