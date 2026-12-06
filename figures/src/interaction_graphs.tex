@@ -1,0 +1,28 @@
+\documentclass[tikz,border=6pt]{standalone}
+\input{../style/figstyle}
+\newcommand{\selfloops}{%
+  \draw[gedge] (n1) to[out=60, in=120, looseness=7] (n1);
+  \draw[gedge] (n2) to[out=-95, in=-150, looseness=6] (n2);
+  \draw[gedge] (n3) to[out=-30, in=-85, looseness=6] (n3);}
+\newcommand{\edg}[2]{\draw[gedge] (#1) -- (#2);}
+\newcommand{\bidir}[2]{\draw[gedge] (#1) to[bend left=16] (#2); \draw[gedge] (#2) to[bend left=16] (#1);}
+\newcommand{\graphpanel}[4]{%
+\begin{scope}[xshift=#1]
+  \node[gnode=cA] (n1) at (0,0.85) {1};
+  \node[gnode=cB] (n2) at (-0.8,-0.45) {2};
+  \node[gnode=cC] (n3) at (0.8,-0.45) {3};
+  #4
+  \node[gtitle] at (0,-1.62) {#2};
+  \node[gsub] at (0,-1.98) {#3};
+\end{scope}}
+\begin{document}
+\begin{tikzpicture}
+  \graphpanel{0.0cm}{no exchange}{reference}{\selfloops}
+  \graphpanel{3.35cm}{complete}{everyone reads everyone}{\selfloops\bidir{n1}{n2}\bidir{n2}{n3}\bidir{n1}{n3}}
+  \graphpanel{6.7cm}{chain}{$1\to2\to3$}{\selfloops\edg{n1}{n2}\edg{n2}{n3}}
+  \graphpanel{10.05cm}{ring}{$1\to2\to3\to1$}{\selfloops\edg{n1}{n2}\edg{n2}{n3}\edg{n3}{n1}}
+  \graphpanel{13.4cm}{star}{hub 1}{\selfloops\bidir{n1}{n2}\bidir{n1}{n3}}
+  \graphpanel{16.75cm}{broadcast}{hub 1, reads nobody}{\selfloops\edg{n1}{n2}\edg{n1}{n3}}
+  \node[note, anchor=west] at (-1.1,-2.6) {edge $j\to i$: agent $i$ reads the previous answer of agent $j$ \quad loop: agent sees its own previous answer};
+\end{tikzpicture}
+\end{document}

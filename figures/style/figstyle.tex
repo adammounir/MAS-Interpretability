@@ -1,0 +1,63 @@
+% House style for TikZ diagrams. Rules: docs/figures.md.
+% Use in a standalone figure:  \documentclass[tikz,border=6pt]{standalone}  \input{../style/figstyle}
+% Compiles with pdflatex (Helvetica clone) or xelatex/lualatex (TeX Gyre Heros, the reference font).
+\RequirePackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[scaled=0.92]{helvet}
+\else
+  \usepackage{fontspec}
+  \IfFontExistsTF{TeX Gyre Heros}{\setsansfont{TeX Gyre Heros}}{\IfFontExistsTF{Helvetica}{\setsansfont{Helvetica}}{}}
+\fi
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc,decorations.pathreplacing,shapes.misc,matrix}
+\usepackage{amsmath,amssymb,bm}
+
+% ---- Colours (Wong 2011 / Okabe-Ito). Roles are fixed: see docs/figures.md.
+\definecolor{cA}{HTML}{0072B2}        % agent 1
+\definecolor{cB}{HTML}{E69F00}        % agent 2
+\definecolor{cC}{HTML}{009E73}        % agent 3
+\definecolor{cKey}{HTML}{D55E00}      % the unit we follow (key fact, deleted unit), errors
+\definecolor{cMech}{HTML}{CC79A7}     % model internals (phase 2)
+\definecolor{cInk}{HTML}{000000}      % text, outlines, arrows
+\definecolor{cMuted}{HTML}{5C5C5C}    % secondary text
+\definecolor{cTab}{HTML}{E3E3E3}      % panel title tabs
+\definecolor{cSurface}{HTML}{F5F5F5}  % panel background
+\definecolor{cNeutral}{HTML}{BDBDBD}  % a unit that belongs to no agent (e.g. kept as it was)
+\colorlet{cFact}{cKey}
+
+% ---- One line width for every outline and arrow.
+\newcommand{\figlw}{0.8pt}
+
+\tikzset{
+  >={Latex[length=1.9mm, width=1.5mm]},
+  % a box filled with the light tint of a colour (14 %), black outline, square corners
+  box/.style={draw=black, fill=#1!14, line width=\figlw, inner sep=4.5pt},
+  bubble/.style={box=#1, text width=4.1cm, align=left, font=\scriptsize,
+                 execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}},
+  panel/.style={draw=black, fill=cSurface, line width=\figlw, inner sep=7pt},
+  % title tab: place with  \node[tab, anchor=south west] at (P.north west) {...};
+  tab/.style={draw=black, fill=cTab, line width=\figlw, font=\small\bfseries, inner xsep=5pt, inner ysep=3.5pt, text=cInk},
+  header/.style={draw=black, fill=white, line width=\figlw, inner sep=5.5pt},
+  calcbox/.style={draw=black, fill=white, line width=\figlw, inner sep=7pt},
+  rulebox/.style={draw=black, fill=cSurface, line width=\figlw, inner sep=7pt},
+  flow/.style={->, line width=\figlw, draw=black},
+  % interaction graphs: agent nodes use the 30 % tint
+  gnode/.style={circle, minimum size=6.6mm, inner sep=0pt, font=\small\bfseries, draw=black, fill=#1!30, text=cInk, line width=\figlw},
+  gedge/.style={->, line width=\figlw, draw=black, shorten >=1pt},
+  note/.style={font=\footnotesize, align=center, text=cMuted},
+  ok/.style={text=cInk, font=\small\bfseries},
+  bad/.style={text=cKey, font=\small\bfseries},
+  gtitle/.style={font=\small\bfseries, text=cInk},
+  gsub/.style={font=\scriptsize, text=cMuted},
+}
+\color{cInk}
+
+% ---- Text helpers
+\newcommand{\ans}[1]{\par\textbf{Answer: #1}}
+\newcommand{\hl}[1]{\textcolor{cKey}{\textbf{#1}}}          % the unit we follow
+\newcommand{\relay}[1]{\textcolor{cKey}{\textbf{#1}}}       % the same unit, repeated by another agent
+\newcommand{\removed}[1]{\textcolor{cKey}{\textbf{[removed]} \emph{#1}}}
+\newcommand{\okmark}{\textcolor{cInk}{$\checkmark$}}
+\newcommand{\badmark}{\textcolor{cKey}{$\boldsymbol{\times}$}}

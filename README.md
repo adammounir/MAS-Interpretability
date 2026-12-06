@@ -29,6 +29,7 @@ Later extensions: justifications and stated confidence in the messages, private 
 | [`docs/roadmap.md`](docs/roadmap.md) | what is done, what comes next |
 | [`docs/decisions.md`](docs/decisions.md) | design decisions and open questions |
 | [`docs/related_work.md`](docs/related_work.md) | references |
+| [`docs/figures.md`](docs/figures.md) | figure style |
 
 ## Repository structure
 | Path | Content |
@@ -36,6 +37,7 @@ Later extensions: justifications and stated confidence in the messages, private 
 | `src/masinterp/` | library: agents, interaction graphs, debate runner, tasks, interventions, attribution, metrics |
 | `experiments/configs/` | one YAML file per experiment |
 | `notebooks/` | exploration and prototypes |
+| `figures/` | diagram sources and the shared figure style |
 | `tests/` | offline unit tests, slow tests (small model), GPU tests |
 | `docs/` | method, experiments, architecture, compute, roadmap, decisions, references |
 
