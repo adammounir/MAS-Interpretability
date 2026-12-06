@@ -62,3 +62,41 @@ Format: `D-xxx - decision. Rationale.`
   - following and influence per model.
 - **Checks.** The E0 alerts and the round-0 bias report (E1) are reported. No question or answer is excluded (D-015).
 - **Reporting.** Results are reported as they are, negative or null ones included, with the quantization (D-019).
+- **Hardware (added 2026-12-06, before any run).** Every run of P-001, P-002 and P-003 runs on an RTX 5080 16 GB (DCE `dani` nodes, partition `gpu_prod_night`). This GPU differs from the one of the tests (RTX 3080, `sh` nodes), but it is the same for all these runs.
+- **Output.** Each run writes `summary.md` and `metrics.json` (the same numbers, machine-readable).
+
+### P-002 - Sensitivity analysis (exploratory): the StrategyQA run of P-001 with the median offset (written 2026-12-06, before any run)
+- **Status.** Exploratory: results are reported with their intervals, with no significance claim.
+- **Reason.** In the tests (10 StrategyQA questions), the three models answered Yes on 10-20% of the questions against 40% Yes in the gold answers, and the agents disagreed at round 0 on only 10% of the questions.
+- **Setting.** The StrategyQA run of P-001, except `CALIBRATION=median`. Unchanged:
+  - the 500 questions;
+  - the models, 4-bit NF4, rounds 0..2, memory `prev`;
+  - the 13 schedules, `SEED=0`, the GPU.
+- **Offset.** For each agent, b_i is the median of its round-0 log-odds on `CALIB_N = 100` StrategyQA train questions (D-009, `docs/method.md` §5.3):
+  - the questions are the next ones in the same seeded permutation;
+  - they are disjoint from the 500 evaluation questions, in ids and in text;
+  - they are asked in the round-0 format, without labels.
+- **Use of the offset.** b_i applies at every round: an answer is Yes iff log-odds − b_i > 0. So it also changes the answers that the other agents read.
+- **Analysis.** The same metrics and contrasts as P-001.
+  - The comparison with the StrategyQA run of P-001 is descriptive: the difference between the two runs is not tested.
+
+### P-003 - Round-0 disagreement screening and a "contested" StrategyQA run (exploratory, written 2026-12-06, before any run)
+- **Status.** Exploratory: results are reported with their intervals, with no significance claim.
+- **Reason.** A graph can only change the vote where agents disagree, and the tests showed little disagreement at round 0.
+- **Screening.**
+  - What runs: round 0 only (`N_ROUNDS=1`, schedule set `none` = no exchange only, so no debate).
+  - Same setting as P-001: the three `main_open` agents, the same prompt (protocol v1), 4-bit NF4, `CALIBRATION=none`, the same GPU.
+  - Data, one run per dataset: all of StrategyQA train (1603 questions) and all of BoolQ validation with its paragraph (3270).
+  - Recorded: each agent's answer and P(Yes) for every question (`long_table.csv`), the round-0 bias report and the disagreement rate of each dataset.
+  - Disagreement rate: the share of questions where the three answers are not all equal.
+- **Contested run: selection (StrategyQA).** The selection uses only the screening's round-0 answers, never the gold answers or later rounds.
+  - Strata: "contested" = the agents are not unanimous at round 0; "unanimous" = the other questions.
+  - Draws without replacement: 300 contested and 200 unanimous questions. Each stratum's ids are sorted, then drawn with the seed `derive_seed(SEED, "strata", "strategyqa", <stratum>)`.
+  - If a stratum holds fewer questions than requested, all of them are taken and the counts are reported.
+- **Contested run: setting.** The StrategyQA run of P-001 (rounds 0..2, memory `prev`, 13 schedules, `CALIBRATION=none`, 4-bit NF4, `SEED=0`, same GPU), on the selected questions.
+  - The offset questions of the median diagnostic (not applied) are taken outside the selection.
+- **Contested run: analysis.** For each schedule vs no exchange (final vote), and for the means over rotations:
+  - the graph effect Δ in each stratum, with a paired bootstrap inside the stratum (5000 draws, 95% percentile);
+  - the reweighted mean Δ_w = w · Δ_contested + (1 − w) · Δ_unanimous, where w is the disagreement rate of StrategyQA in the screening. Its interval comes from a stratified bootstrap: each stratum is resampled on its own with the same number of draws.
+  - The plain Δ over the selected questions is also reported. It is not an estimate for the dataset, because contested questions are over-sampled.
+- **Check.** The contested run recomputes round 0. The number of questions whose round-0 disagreement differs from the screening (batch numerics) is reported. The strata remain those of the screening.
