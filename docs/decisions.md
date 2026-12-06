@@ -23,6 +23,7 @@ Format: `D-xxx - decision. Rationale.`
 - **D-017** - Until the defense (10 December), phase-1 runs use the notebook `notebooks/debate_phase1_cluster.ipynb` run with papermill; the package (M1) comes after. The notebook keeps one model on the accelerator at a time (loop round -> model -> every schedule and question, round 0 shared), so one 24 GB GPU is enough for a 7-9B model in bf16; it stops if a model is offloaded to CPU or disk, saves each step (round, model) and resumes from saved steps.
 - **D-018** - BoolQ comes from `google/boolq`, split `validation` (3270 questions, the standard evaluation split), read from the local cache with no fallback; supersedes the BoolQ part of D-014. Evaluation and calibration questions come from one seeded permutation of this split, as for StrategyQA.
 - **D-019** - On the DCE cluster, phase-1 runs load the three `main_open` models in 4-bit NF4 (bitsandbytes, no double quantization, compute in bf16), with the same settings for every agent (`LOAD_IN_4BIT=True`), and run on the `sh` nodes (RTX 3080, 10 GB, partition `gpu_prod_long`). The largest GPU of the cluster has 16 GB (RTX 5080) and a node has 30 GB of RAM: Granite-3.1-8B does not fit in bf16 (15.2 GiB of weights) and the three models cannot be kept in CPU RAM (~44 GB). Answers Q-001 for this cluster and supersedes, for it, the "one 24 GB GPU, bf16" part of D-017. The quantization is stored in `run_meta.json`, the run name (`_4bit`) and `summary.md`, and is reported with every result. Phase 2 (activations, interventions) needs unquantized weights and will need another solution. Phase 1 will be run again in bf16 on the same models as soon as a GPU of 24 GB or more is available, so that phase 1 corresponds to the models studied in phase 2.
+- **D-020** - `protocol_version = 2` adds an evidence text to the input builder Φ (`docs/method.md` §4.2): the BoolQ paragraph, or the StrategyQA `facts` column of `ChilleD/StrategyQA`, shown as `Passage: ...` or `Facts: ...` on the line before the question, where v1 shows the BoolQ paragraph. The parameter `EVIDENCE` sets who sees it: `none` (nobody), `all` (every agent: the shared context c) or `private` (one agent per question, the holder: its private information π_i, at every round). In `private` mode the other agents get the prompt without evidence, and no agent is told that another one holds information. Holders are balanced over the agents: a permutation of `0, 1, 2, 0, 1, 2, ...` with the seed `derive_seed(SEED, "holder", DATASET)`, stored in `config.json`. With no evidence, and for the BoolQ paragraph (`USE_PASSAGE`, kept), the v2 prompts are byte-identical to v1 (checked on the prompt hashes of a mock run). In `private` mode the questions of the median offset are shown without evidence, and `CALIBRATION=median` is refused. Gives a first task with private information (Q-005) on the datasets already in use.
 
 ## Open technical questions
 - **Q-001** Models that fit the cluster's GPUs: 7-9B in 4-bit vs 3-4B in bf16 (see `docs/compute.md`).
@@ -100,3 +101,44 @@ Format: `D-xxx - decision. Rationale.`
   - the reweighted mean Δ_w = w · Δ_contested + (1 − w) · Δ_unanimous, where w is the disagreement rate of StrategyQA in the screening. Its interval comes from a stratified bootstrap: each stratum is resampled on its own with the same number of draws.
   - The plain Δ over the selected questions is also reported. It is not an estimate for the dataset, because contested questions are over-sampled.
 - **Check.** The contested run recomputes round 0. The number of questions whose round-0 disagreement differs from the screening (batch numerics) is reported. The strata remain those of the screening.
+
+### P-004 - Private evidence (exploratory, written 2026-12-06, before any run)
+- **Status.** Exploratory: results are reported with their intervals, with no significance claim.
+- **Reason.** In P-001 every agent has the same information, so the agents rarely disagree at round 0 and an exchange has little to transmit. Here one agent per question, the holder, gets evidence that the other two do not see (D-020).
+- **Setting.** The P-001 setting, except the prompt (protocol v2):
+  - the three `main_open` agents, 4-bit NF4, rounds 0..2, memory `prev`, the 13 schedules, `CALIBRATION=none`, `SEED=0`;
+  - the same 500 questions as P-001 for each dataset (same seeded permutation);
+  - the same GPU: RTX 5080 16 GB (`dani`, `gpu_prod_night`).
+- **Runs.** Four new runs:
+  - StrategyQA with `EVIDENCE=private` and with `EVIDENCE=all` (the facts);
+  - BoolQ with `EVIDENCE=private` and with `EVIDENCE=none` (the paragraph).
+  - With the P-001 runs (StrategyQA without evidence, BoolQ with the paragraph for all; their v1 prompts equal the v2 prompts), each dataset then has none / private / all on the same 500 questions.
+- **Expected directions** (stated before the runs, not tested as confirmatory hypotheses):
+  - H4a: private evidence raises the round-0 disagreement compared with no evidence;
+  - H4b: with private evidence, the non-holders' accuracy at the final round is higher under the complete graph than under no exchange;
+  - H4c: with private evidence, the final vote is more accurate under the complete graph than under no exchange.
+- **Analysis, every run.** The metrics and contrasts of P-001 (graph effects vs no exchange, all questions and the round-0 disagreement subset, per variant and mean over rotations).
+- **Analysis, private runs.**
+  - Accuracy of the holder and of the non-holders (mean of the two per question) at each round, per schedule.
+  - Change at the final round vs no exchange, for the non-holders and for the holder: paired bootstrap over questions (5000 draws, 95%).
+  - Complete vs no exchange (final vote) for each holder, i.e. which model holds the evidence (about 167 questions each).
+  - Chain, star and broadcast: final-vote Δ vs no exchange when the head/hub is the holder, against the mean of the two other rotations, per question, with a paired bootstrap of the difference.
+- **Across runs (descriptive, not tested).** Round-0 disagreement, round-0 vote and final votes (no exchange, complete) for none / private / all.
+- **Reporting.** As they are, null or negative results included. Each run writes `summary.md` and `metrics.json`.
+
+### P-005 - Continuous belief shift (exploratory analysis, no new run, written 2026-12-06, before reading any result)
+- **Status.** Exploratory: results are reported with their intervals, with no significance claim.
+- **Reason.** When the agents are unanimous at round 0, the vote can hardly change, but P(Yes) can: an exchange can make a consensus more confident, or weaken it.
+- **Data.** `long_table.csv` of the finished runs of P-001, P-002, the P-003 contested run and P-004 (rounds 0..2).
+- **Tool.** `scripts/belief_shift.py`. Outputs go to `results/analysis/belief_shift/<run>/` (`summary.md`, `metrics.json`, `tables/`), never overwritten.
+- **Definitions.** For agent i, question q, schedule s and the final round T:
+  - p̃ = sigmoid(log-odds − b_i), with the offset b_i applied in the run (0 unless `CALIBRATION` asks for one);
+  - dp = p̃_T(s) − p̃_T(no exchange);
+  - shift toward the gold answer: g_q · dp, with g_q = +1 if the gold answer is Yes, −1 otherwise;
+  - shift toward the round-0 majority: m_q · dp, with m_q = +1 if the round-0 majority is Yes (the notebook's tie rule);
+  - size: |dp|.
+  - Per question, the mean over the three agents.
+- **Strata.** From the run's own round-0 answers (before any exchange, shared by all schedules): unanimous, contested; unanimous split into unanimous-correct and unanimous-wrong.
+- **Interval.** Paired percentile bootstrap over questions inside each stratum (5000 draws, 95%, seeded).
+- **Main contrast of this analysis.** Complete vs no exchange on the unanimous questions of the two P-001 runs. Expected direction: shift toward the round-0 majority > 0 (an exchange reinforces a consensus). The shift toward the gold answer has no expected sign: on unanimous-wrong questions, reinforcing the consensus moves away from the gold answer.
+- **Other contrasts.** Every schedule, the means over rotations, the other strata and the other runs, and the per-agent values (no interval): exploratory.
