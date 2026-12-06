@@ -35,3 +35,30 @@ Format: `D-xxx - decision. Rationale.`
 ## Pre-registrations
 (before each large run: hypothesis, metric, threshold, sample size, analysis)
 
+### P-001 - Phase 1, experiment E2: does the interaction graph change the decision? (written 2026-12-06, before any run)
+- **Hypothesis.** H0 (`docs/method.md` §1): the interaction graph changes how agents revise their answers and the accuracy of the collective decision, beyond the effect of asking the question again. Null tested: the graph effect Δ_G is 0.
+- **Setting.**
+  - Preset `main_open`: Agent 1 = Qwen2.5-7B-Instruct, Agent 2 = granite-3.1-8b-instruct, Agent 3 = OLMo-2-1124-7B-Instruct.
+  - Precision: 4-bit NF4 (D-019).
+  - Protocol: rounds 0..2 (D-011), memory `prev`, `CALIBRATION=none` (D-009, D-012), protocol v1 (D-016), `SEED=0`.
+  - Schedules: the 13 of the full set (D-013).
+- **Datasets.** One run per dataset, each analysed on its own:
+  - StrategyQA (`ChilleD/StrategyQA`, train, D-014);
+  - BoolQ with its paragraph (`google/boolq`, validation, D-018).
+- **Sample size.** N = 500 questions per dataset: the first 500 of the seeded permutation. N = 300 if the estimated duration of one run exceeds ~6 h.
+- **Metric.** Accuracy of the final majority vote (round 2, D-007).
+  - The graph effect of schedule G is Δ_G = mean over questions of [vote correct under G − vote correct under no exchange], on the same questions (D-008).
+  - Intervals: paired bootstrap over questions, 5000 draws, fixed seed (`derive_seed(SEED, "bootstrap", <contrast>)`), 95% percentile interval.
+- **Primary contrast.** Complete vs no exchange, on the final vote, all N questions; one primary test per dataset. The null is rejected for a dataset if the 95% interval excludes 0.
+- **Secondary contrasts (exploratory).** They are reported with their intervals, with no significance claim:
+  - each of the 11 other schedules vs no exchange;
+  - the mean over rotations for chain, star and broadcast (per-question mean over the 3 variants, then paired bootstrap);
+  - all contrasts restricted to the questions with disagreement at round 0.
+
+  Also reported:
+  - no exchange vs the round-0 vote (format effect);
+  - accuracy per agent and round;
+  - answer changes;
+  - following and influence per model.
+- **Checks.** The E0 alerts and the round-0 bias report (E1) are reported. No question or answer is excluded (D-015).
+- **Reporting.** Results are reported as they are, negative or null ones included, with the quantization (D-019).
