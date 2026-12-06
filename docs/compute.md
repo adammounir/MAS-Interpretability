@@ -28,7 +28,9 @@ Keep `logits_to_keep=1` (only the last position's logits are computed). Long inp
 
 ## 4. Jobs
 - Interactive session for debugging and smoke tests (a few questions, small models).
-- Batch jobs (`sbatch`) for full runs: one job runs one config (`masinterp run --config ...`) or one parameterized notebook (`papermill notebook.ipynb out.ipynb -p preset main_open -p n 200`).
+- Batch jobs (`sbatch`) for full runs: one job runs one config (`masinterp run --config ...`) or one parameterized notebook:
+  `papermill notebooks/debate_phase1_cluster.ipynb results/papermill/<run>.ipynb -p MODE hf -p PRESET main_open -p DATASET strategyqa -p N_QUESTIONS 200 -p SCHEDULE_SET full`.
+  Parameter names are those of the cell tagged `parameters` (upper case). Running the same command again resumes the run from its saved steps.
 - Request one GPU unless the setting needs more (§1); set a time limit with a margin; write logs and results to persistent storage.
 - Runs save incrementally and can resume (see `docs/architecture.md` §5).
 - Ask the team before a run expected to take more than ~1 GPU-hour.
