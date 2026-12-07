@@ -163,7 +163,7 @@ def safe_main() -> None:
     jobs still run with protocol v2 rather than fail."""
     try:
         main()
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         out = Path("results/pilot_v3")
         out.mkdir(parents=True, exist_ok=True)
         with open(out / "selection_error.txt", "a") as f:
