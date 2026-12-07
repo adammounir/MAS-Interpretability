@@ -159,8 +159,8 @@ def main() -> None:
 
 
 def safe_main() -> None:
-    """main(); on any error, print v2 (the pre-registered default) and record the error, so that the evaluation
-    jobs still run with protocol v2 rather than fail."""
+    """main(); on any error, print v2 (the pre-registered default) and record the error, so
+    that the evaluation jobs still run with protocol v2 rather than fail."""
     try:
         main()
     except Exception as exc:
