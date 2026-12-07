@@ -57,10 +57,20 @@ SLURM_LOG="$REPO/logs/${SLURM_JOB_NAME:-job}-$JOB.out"
 # keep a copy of the SLURM log next to the run, even when the job fails or hits its time limit
 trap 'cp -f "$SLURM_LOG" "$JOB_DIR/slurm.out" 2>/dev/null || true' EXIT
 
+# Copy the run's models once to the node's local disk ($TMPDIR, erased at the end of the job), so that the
+# notebook's reloads at every (round, agent) step do not read the shared NFS home again. Same snapshots, so the
+# configuration is unchanged; falls back to the shared cache if staging is not possible. STAGE_MODELS=0 disables it.
+HF_HOME_SHARED="$HF_HOME"
+if [ "${STAGE_MODELS:-1}" != "0" ] && [ -n "${TMPDIR:-}" ] && [ -d "${TMPDIR:-}" ]; then
+    HF_HOME="$(python scripts/stage_hf_cache.py --src "$HF_HOME" --dst "$TMPDIR/hf_home" -- "$@" \
+        2> >(tee "$JOB_DIR/stage.log" >&2) | tail -1)"
+    export HF_HOME
+fi
+
 {
     echo "job $JOB on $(hostname), partition ${SLURM_JOB_PARTITION:-none}, start $(date -Is)"
     echo "repo $REPO, git $(git rev-parse HEAD) on $(git rev-parse --abbrev-ref HEAD), dirty: $(git status --porcelain | grep -q . && echo yes || echo no)"
-    echo "python $(command -v python), HF_HOME $HF_HOME, RESULTS_DIR $RESULTS_DIR, TMPDIR ${TMPDIR:-unset}"
+    echo "python $(command -v python), HF_HOME $HF_HOME (shared: $HF_HOME_SHARED), RESULTS_DIR $RESULTS_DIR, TMPDIR ${TMPDIR:-unset}"
     echo "args: $*"
     nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader || true
 } | tee "$JOB_DIR/job.txt"
