@@ -158,5 +158,18 @@ def main() -> None:
     print(pick)
 
 
+def safe_main() -> None:
+    """main(); on any error, print v2 (the pre-registered default) and record the error, so that the evaluation
+    jobs still run with protocol v2 rather than fail."""
+    try:
+        main()
+    except Exception as exc:  # noqa: BLE001
+        out = Path("results/pilot_v3")
+        out.mkdir(parents=True, exist_ok=True)
+        with open(out / "selection_error.txt", "a") as f:
+            f.write(f"{type(exc).__name__}: {exc}; fell back to v2\n")
+        print("v2")
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(safe_main())
