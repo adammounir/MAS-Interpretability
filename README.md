@@ -1,4 +1,4 @@
-# Influence in LLM Multi-Agent Debates
+# Influence in LLM Multi Agent Debates
 
 This project investigates how language models influence one another when they exchange answers before making a joint decision. The aim is to understand not just whether a group reaches the right answer, but how information travels between agents and which earlier contributions shape the final decision.
 
@@ -85,86 +85,6 @@ A self-loop means an agent also sees its own previous answer. The notebook suppo
 
 The research method uses a no-exchange schedule as the comparison baseline, since the prompt format changes after round 0 even when agents do not read one another. The current notebook's graph summary also reports the change from round-0 majority accuracy to the final majority accuracy for each schedule. The planned method specifies a paired graph effect against the no-exchange schedule; see [docs/method.md](docs/method.md) for the formal definition.
 
-## Getting started
-
-### Requirements
-
-- Python 3.11 or newer
-- [uv](https://docs.astral.sh/uv/)
-- Git
-
-### Clone the repository
-
-```bash
-git clone https://github.com/adammounir/MAS-Interpretability.git
-cd MAS-Interpretability
-```
-
-### Create an environment
-
-**Windows (PowerShell)**
-
-```powershell
-uv venv --python 3.11
-.venv\Scripts\Activate.ps1
-```
-
-**Linux / macOS**
-
-```bash
-uv venv --python 3.11
-source .venv/bin/activate
-```
-
-Install the package and development dependencies:
-
-```bash
-uv pip install -e ".[dev]"
-```
-
-For the notebook and model experiments, install the relevant extras:
-
-```bash
-# Hugging Face models and datasets
-uv pip install -e ".[dev,hf,notebook]"
-
-# Optional 4-bit quantization support for CUDA
-uv pip install -e ".[dev,hf,notebook,quant]"
-```
-
-The `whitebox` extra is reserved for the planned mechanistic-interpretability phase.
-
-### Launch the notebook
-
-```bash
-jupyter lab
-```
-
-Open `notebooks/debate_exploration.ipynb` and run the cells in order. The main settings are in **2. Configuration** near the top of the notebook:
-
-```python
-MODE = "mock"          # "mock" or "hf"
-PRESET = "small_open"
-DATASET = "strategyqa" # "strategyqa", "boolq" or "builtin"
-USE_PASSAGE = False    # BoolQ only
-N_QUESTIONS = 200
-N_ROUNDS = 3
-MEMORY = "prev"        # "prev" or "all"
-```
-
-Use `MODE = "mock"` first to check the notebook and its plots without downloading models or requiring a GPU. To run real models, change the mode to `"hf"`. The notebook checks for `HF_TOKEN` in the environment and also supports a Colab secret with that name. Open models in `small_open` do not require a token; gated models require access approval and authentication.
-
-The notebook installation cell also shows a direct `%pip install` route. When using the repository environment, the `uv` extras above install the dependencies listed in `pyproject.toml`.
-
-### Run the available checks
-
-```bash
-pytest -q
-ruff check .
-ruff format --check .
-```
-
-The default pytest configuration excludes tests marked `slow` and `gpu`. The current tests cover package import and the shared plotting-style utilities. The GitHub Actions workflow runs linting, formatting checks and the default test suite.
 
 ## Hardware and model loading
 
@@ -189,25 +109,6 @@ For comparisons, use the same question sample and model settings across schedule
 
 Do not treat the planned hypotheses, model presets or evaluation metrics as research findings. Findings should be reported only after the corresponding experiments have been run and checked.
 
-## Repository structure
-
-```text
-MAS-Interpretability/
-├── .github/workflows/       # GitHub Actions checks
-├── docs/                    # Method, experiments, architecture and project notes
-├── experiments/configs/     # Reserved for experiment configuration files
-├── figures/
-│   ├── src/                 # TikZ diagram sources
-│   └── style/               # Shared diagram style
-├── notebooks/
-│   └── debate_exploration.ipynb  # Current working debate prototype
-├── src/masinterp/
-│   └── analysis/style.py    # Shared Matplotlib plotting style
-├── tests/                   # Current smoke and plotting-style tests
-└── pyproject.toml            # Package metadata and optional dependencies
-```
-
-The architecture document describes the intended future library layout, including the debate runner, interventions, attribution methods and command-line interface. Those modules are not all present yet. In particular, the `masinterp run --config ...` command shown in the architecture and compute notes is a planned interface, not a command available in the current checkout.
 
 ## Documentation
 
@@ -227,7 +128,7 @@ The architecture document describes the intended future library layout, includin
 MSc AI project, CentraleSupélec — MICS Lab.
 
 - Adam Mounir
-- Sreevalli Yelisetti
 - Kishan Chilakalapalli
+- Sreevalli Yelisetti
 
 **Supervisor:** Céline Hudelot
