@@ -30,8 +30,8 @@ for g in main small alt int8; do
     IDS=()
     for r in $(runs "$g"); do
         first="$(submit "$r" 10:00:00 "afterok:$GATE" run "$r")"
-        # resumes the run if the first job failed or hit its time limit; exits at once if it is done
-        IDS+=("$(submit "${r}_cont" 10:00:00 "afterany:$first" run "$r")")
+        # (after the gate too) resumes the run if the first job failed or hit its time limit; exits at once if it is done
+        IDS+=("$(submit "${r}_cont" 10:00:00 "afterok:$GATE,afterany:$first" run "$r")")
     done
     submit "p007_analyze_$g" 00:20:00 "afterok:$(join "${IDS[@]}")" analyze "$g" >/dev/null
 done
