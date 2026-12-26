@@ -1,0 +1,43 @@
+# P-007 (docs/decisions.md): does single-model attribution credit a relayed source? Immutable once
+# results exist. Shares are "credit given to A / total effect of A" (relay setting, reason channel).
+protocol_version: 4
+seed: 0
+n_boot: 10000
+n_full: {strategyqa: 1603, boolq: 3270}
+decision: {low: 0.5, high: 0.8}
+gate: {min_te: 0.2, max_half_width: 0.10, min_mass: 0.9}
+trios:
+  main_open: [Qwen/Qwen2.5-7B-Instruct, ibm-granite/granite-3.1-8b-instruct, allenai/OLMo-2-1124-7B-Instruct]
+  small_open: [Qwen/Qwen2.5-1.5B-Instruct, HuggingFaceTB/SmolLM2-1.7B-Instruct, ibm-granite/granite-3.1-2b-instruct]
+defaults: {trio: main_open, load: 4bit, question_set: evaluation, n: 0, template: main, batch_size: 32, max_new_tokens: 48}
+runs:
+  p007_pilot_strategyqa_perm0: {group: pilot, dataset: strategyqa, perm: 0, question_set: pilot, n: 200}
+  p007_pilot_boolq_perm0: {group: pilot, dataset: boolq, perm: 0, question_set: pilot, n: 200}
+  p007_pilot_strategyqa_perm1: {group: pilot, dataset: strategyqa, perm: 1, question_set: pilot, n: 200}
+  p007_pilot_boolq_perm1: {group: pilot, dataset: boolq, perm: 1, question_set: pilot, n: 200}
+  p007_pilot_strategyqa_perm2: {group: pilot, dataset: strategyqa, perm: 2, question_set: pilot, n: 200}
+  p007_pilot_boolq_perm2: {group: pilot, dataset: boolq, perm: 2, question_set: pilot, n: 200}
+  p007_main_strategyqa_perm0: {group: main, dataset: strategyqa, perm: 0}
+  p007_main_boolq_perm0: {group: main, dataset: boolq, perm: 0}
+  p007_main_strategyqa_perm1: {group: main, dataset: strategyqa, perm: 1}
+  p007_main_boolq_perm1: {group: main, dataset: boolq, perm: 1}
+  p007_main_strategyqa_perm2: {group: main, dataset: strategyqa, perm: 2}
+  p007_main_boolq_perm2: {group: main, dataset: boolq, perm: 2}
+  p007_small_strategyqa_perm0: {group: small, dataset: strategyqa, perm: 0, trio: small_open, load: none}
+  p007_small_boolq_perm0: {group: small, dataset: boolq, perm: 0, trio: small_open, load: none}
+  p007_small_strategyqa_perm1: {group: small, dataset: strategyqa, perm: 1, trio: small_open, load: none}
+  p007_small_boolq_perm1: {group: small, dataset: boolq, perm: 1, trio: small_open, load: none}
+  p007_small_strategyqa_perm2: {group: small, dataset: strategyqa, perm: 2, trio: small_open, load: none}
+  p007_small_boolq_perm2: {group: small, dataset: boolq, perm: 2, trio: small_open, load: none}
+  p007_alt_strategyqa_perm0: {group: alt, dataset: strategyqa, perm: 0, n: 500, template: alt}
+  p007_alt_boolq_perm0: {group: alt, dataset: boolq, perm: 0, n: 500, template: alt}
+  p007_alt_strategyqa_perm1: {group: alt, dataset: strategyqa, perm: 1, n: 500, template: alt}
+  p007_alt_boolq_perm1: {group: alt, dataset: boolq, perm: 1, n: 500, template: alt}
+  p007_alt_strategyqa_perm2: {group: alt, dataset: strategyqa, perm: 2, n: 500, template: alt}
+  p007_alt_boolq_perm2: {group: alt, dataset: boolq, perm: 2, n: 500, template: alt}
+  p007_int8_strategyqa_perm0: {group: int8, dataset: strategyqa, perm: 0, n: 500, load: 8bit, batch_size: 16}
+  p007_int8_boolq_perm0: {group: int8, dataset: boolq, perm: 0, n: 500, load: 8bit, batch_size: 16}
+  p007_int8_strategyqa_perm1: {group: int8, dataset: strategyqa, perm: 1, n: 500, load: 8bit, batch_size: 16}
+  p007_int8_boolq_perm1: {group: int8, dataset: boolq, perm: 1, n: 500, load: 8bit, batch_size: 16}
+  p007_int8_strategyqa_perm2: {group: int8, dataset: strategyqa, perm: 2, n: 500, load: 8bit, batch_size: 16}
+  p007_int8_boolq_perm2: {group: int8, dataset: boolq, perm: 2, n: 500, load: 8bit, batch_size: 16}
