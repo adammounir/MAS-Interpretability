@@ -42,16 +42,3 @@ def shapley(values: Values, units: Sequence[str]) -> dict[str, np.ndarray]:
     n = len(units)
     w = [factorial(k) * factorial(n - k - 1) / factorial(n) for k in range(n)]
     return _weighted_marginals(values, units, w)
-
-
-def linear_surrogate(values: Values, units: Sequence[str]) -> dict[str, np.ndarray]:
-    """Coefficients of the least-squares linear fit over all subsets (equal weights).
-
-    This is what ContextCite estimates without its sparsity penalty when subsets are drawn uniformly
-    and all are seen; on the full factorial design it equals the Banzhaf value.
-    """
-    n = len(units)
-    return _weighted_marginals(values, units, [1 / 2 ** (n - 1)] * n)
-
-
-METHODS = {"loo": leave_one_out, "shapley": shapley, "linear": linear_surrogate}

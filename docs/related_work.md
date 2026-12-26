@@ -21,7 +21,11 @@
 - Zhang et al. *Which agent causes task failures and when?* (Who&When). ICML 2025 (failure attribution with LLM judges).
 - Jiang, Zhu, Zhu. *Semantic cooperative games.* arXiv:2607.18255, 2026.
 - Shah. *Causal agent replay.* arXiv:2606.08275, 2026 (single agent, counterfactual replay).
-- Tang, Barke, Agarwal. *Tokengeist.* arXiv:2607.22610, 2026 (attention-based provenance over turns).
+- Tang, Barke, Agarwal. *Tokengeist: Multi-turn attribution tracing in agentic conversations.* arXiv:2607.22610, 2026. **Closest work**: flat attribution misses sources restated by an intermediate turn ("provenance collapse"); recursive tracing, with several backends including ContextCite, recovers them. Single agent, annotated provenance; multi-agent transcripts not covered (see D-025).
+- *Causal attribution for agentic decisions: Estimators, coupling, and a traceability specification.* arXiv:2609.06445, 2026 (total vs direct effect with the downstream pinned; the mediated share is not a share when paths oppose).
+- *Who makes the decision? Auditing an agentic LLM pipeline for illicit cryptocurrency transaction monitoring.* arXiv:2611.29829, 2026 (causation, interventional Shapley and mediation in one pipeline).
+- *Explaining the reasoning of large language models using attribution graphs* (CAGE). arXiv:2512.15663, 2025 (credit composed along paths inside one model).
+- *LaunderBench: A controlled diagnostic of provenance use and handoffs in LLM research agents.* arXiv:2611.38579, 2026 (shared origin vs independent sources; tests answers, not credit).
 - Triantafyllou et al. *Agent-specific effects.* ICML 2024 (effects through other agents in multi-agent MDPs).
 
 ## Internals of agents and mechanistic interpretability
@@ -35,6 +39,8 @@
 - Lieberum et al. *Gemma Scope: Open sparse autoencoders everywhere all at once on Gemma 2.* BlackboxNLP 2024.
 
 ## Data
+- Yang et al. *HotpotQA: A dataset for diverse, explainable multi-hop question answering.* EMNLP 2018.
+- Trivedi et al. *MuSiQue: Multihop questions via single-hop question composition.* TACL 2022.
 - Thorne, Vlachos, Christodoulopoulos, Mittal. *FEVER: A large-scale dataset for fact extraction and verification.* NAACL 2018.
 - He, Wang, Xiong, Liu. *The box is in the pen: Evaluating commonsense reasoning in neural machine translation* (CommonMT). Findings of EMNLP 2020.
 - Geva et al. *Did Aristotle use a laptop?* (StrategyQA). TACL 2021.

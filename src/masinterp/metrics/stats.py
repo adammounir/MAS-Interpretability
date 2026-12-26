@@ -1,33 +1,35 @@
-"""Bootstrap over questions, stratified by dataset, for means and ratios of means."""
+"""Cluster bootstrap over questions, and the decision rule of P-007 / P-008."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 
 import numpy as np
 
 from masinterp.seeds import derive_seed
 
 
-def stratified_means(
-    data: Mapping[str, np.ndarray], n_boot: int, seed: int
+def cluster_bootstrap(
+    x: np.ndarray, clusters: Sequence[str], n_boot: int, seed: int
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Mean of each column, first over the questions of a dataset, then equally over datasets.
+    """Column means of `x` (rows, columns) and their bootstrap draws (n_boot, columns).
 
-    `data[dataset]` has shape (questions, columns). Returns the estimate (columns,) and
-    the draws (n_boot, columns); questions are resampled within each dataset, columns stay paired.
+    Whole clusters are resampled: every row of a question (one per model rotation) and every
+    question that shares its document stay together. Columns stay paired.
     """
-    est, draws = 0.0, 0.0
-    for name, x in sorted(data.items()):
-        x = np.asarray(x, dtype=float)
-        if not np.isfinite(x).all():
-            raise ValueError(f"{name}: non-finite values")
-        rng = np.random.default_rng(derive_seed(seed, "bootstrap", name))
-        n = len(x)
-        d = np.stack([rng.multinomial(n, np.full(n, 1 / n)) @ x / n for _ in range(n_boot)])
-        est = est + x.mean(axis=0) / len(data)
-        draws = draws + d / len(data)
-    return est, draws
+    x = np.asarray(x, dtype=float)
+    if not np.isfinite(x).all():
+        raise ValueError("non-finite values")
+    names, idx = np.unique(np.asarray(clusters), return_inverse=True)
+    g = len(names)
+    sums = np.zeros((g, x.shape[1] + 1))
+    np.add.at(sums, idx, np.column_stack([x, np.ones(len(x))]))
+    rng = np.random.default_rng(derive_seed(seed, "bootstrap", g, len(x)))
+    draws = np.concatenate(
+        [rng.multinomial(g, np.full(g, 1 / g), size=min(500, n_boot - k)) @ sums
+         for k in range(0, n_boot, 500)]
+    )  # fmt: skip
+    return x.mean(axis=0), draws[:, :-1] / draws[:, -1:]
 
 
 def interval(draws: np.ndarray, level: float = 0.95) -> tuple[float, float]:
@@ -36,10 +38,19 @@ def interval(draws: np.ndarray, level: float = 0.95) -> tuple[float, float]:
     return float(lo), float(hi)
 
 
-def verdict(ci: Sequence[float], low: float, high: float) -> str:
-    """Three-way decision on a recovered share: below `low`, above `high`, or neither."""
-    if ci[1] < low:
-        return "supported"
-    if ci[0] > high:
-        return "rejected"
-    return "inconclusive_or_partial"
+def verdict(
+    share_ci: Sequence[float], te_ci: Sequence[float], low: float, high: float, over: float
+) -> str:
+    """Decision on R = mean credit / mean total effect of the source, from its 95% interval."""
+    if te_ci[0] <= 0:
+        return "not_testable"
+    lo, hi = share_ci
+    if hi < low:
+        return "under_credited"
+    if lo > over:
+        return "over_credited"
+    if lo > high:
+        return "credited"
+    if lo >= low and hi <= high:
+        return "partly_credited"
+    return "inconclusive"

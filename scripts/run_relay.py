@@ -1,4 +1,4 @@
-"""Runs one P-007 relay run (one dataset, one model permutation). Resumes if it was interrupted.
+"""Runs one relay run (one dataset, one rotation of the models). Resumes if it was interrupted.
 
 python scripts/run_relay.py --config experiments/configs/p007_relay.yaml --run <run name>
 """
@@ -6,18 +6,19 @@ python scripts/run_relay.py --config experiments/configs/p007_relay.yaml --run <
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import platform
 import subprocess
 import time
+from dataclasses import asdict
 from pathlib import Path
+from typing import Any
 
 import yaml
 
 from masinterp.llm.hf import HFBackend
-from masinterp.relay import PROTOCOL_VERSION, run_relay
+from masinterp.relay import DESIGNS, run_relay
 from masinterp.tasks import load_items
 
 
@@ -32,49 +33,71 @@ def main() -> None:
     p.add_argument("--results", type=Path, default=Path("results"))
     p.add_argument("--n", type=int, help="smoke test: fewer questions (use another --results)")
     a = p.parse_args()
+    commit = git("rev-parse", "HEAD")
+    if os.environ.get("EXPECT_COMMIT", commit) != commit:
+        raise SystemExit(f"submitted for {os.environ['EXPECT_COMMIT']}, the checkout is {commit}")
     cfg = yaml.safe_load(a.config.read_text())
-    if cfg["protocol_version"] != PROTOCOL_VERSION:
-        raise SystemExit(f"config protocol {cfg['protocol_version']}, code {PROTOCOL_VERSION}")
+    design = DESIGNS[cfg["design"]]
+    if cfg["protocol_version"] != design.protocol_version:
+        raise SystemExit(
+            f"config protocol {cfg['protocol_version']}, code {design.protocol_version}"
+        )
     run = {**cfg["defaults"], **cfg["runs"][a.run]}
     if a.n is not None:
         run["n"] = a.n
     trio = cfg["trios"][run["trio"]]
-    s = run["perm"]
-    m = [trio[(k + s) % 3] for k in range(3)]
+    m = [trio[(k + run["perm"]) % 3] for k in range(3)]
     models = [m[0], m[1], m[0], m[2]]  # A, B, D, C: the second relay uses the model of A
     items, source = load_items(run["dataset"], run["question_set"], run["n"], cfg["seed"])
     resolved = {
         "run": a.run, **run, "models": models, "seed": cfg["seed"], "source": source,
-        "protocol_version": PROTOCOL_VERSION,
-        "qids_sha256": hashlib.sha256("\n".join(i.qid for i in items).encode()).hexdigest(),
+        "design": design.name, "design_sha256": design.sha256(),
+        "protocol_version": design.protocol_version,
     }  # fmt: skip
     out = a.results / a.run
     out.mkdir(parents=True, exist_ok=True)
-    cfg_path = out / "config.resolved.json"
-    if cfg_path.exists() and json.loads(cfg_path.read_text()) != resolved:
-        raise SystemExit(f"{cfg_path}: this run exists with another configuration")
-    cfg_path.write_text(json.dumps(resolved, indent=1))
-    t0 = time.time()
-    metas = run_relay(
-        items, models, lambda mid: HFBackend(mid, run["load"], run["batch_size"]),
-        out / "cells", run["template"], run["max_new_tokens"], lambda x: print(x, flush=True),
-    )  # fmt: skip
+    text = {
+        "config.resolved.json": json.dumps(resolved, indent=1),
+        "items.jsonl": "".join(json.dumps(asdict(i), ensure_ascii=False) + "\n" for i in items),
+    }
+    for name, content in text.items():
+        path = out / name
+        if path.exists() and path.read_text() != content:
+            raise SystemExit(f"{path}: this run exists with other questions, prompts or settings")
+        path.write_text(content)
+
     import torch
     import transformers
 
-    meta = {
-        "git_commit": git("rev-parse", "HEAD"),
-        "git_dirty": bool(git("status", "--porcelain")),
+    t0 = time.time()
+    job = os.environ.get("SLURM_JOB_ID") or f"local-{int(t0)}"
+    meta: dict[str, Any] = {
+        "git_commit": commit,
+        "git_dirty": bool(git("status", "--porcelain", "--untracked-files=no")),
         "torch": torch.__version__,
         "transformers": transformers.__version__,
         "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else platform.machine(),
-        "job": os.environ.get("SLURM_JOB_ID"),
-        "seconds": round(time.time() - t0, 1),
-        "backends": metas,
+        "job": job,
+        "backends": [],
     }
-    name = f"run_meta.{meta['job'] or int(t0)}.json"  # one file per job, so a resume keeps them all
-    (out / name).write_text(json.dumps(meta, indent=1))
-    (out / "DONE").write_text(meta["git_commit"] + "\n")
+
+    def save_meta() -> None:  # written at the start and at every model load: kept if the job dies
+        meta["seconds"] = round(time.time() - t0, 1)
+        (out / f"run_meta.{job}.json").write_text(json.dumps(meta, indent=1))
+
+    def make_backend(model_id: str) -> HFBackend:
+        backend = HFBackend(model_id, run["load"], run["batch_size"])
+        meta["backends"].append(backend.meta)
+        save_meta()
+        return backend
+
+    save_meta()
+    run_relay(
+        design, items, models, make_backend, out / "cells", run["template"],
+        run["max_new_tokens"], lambda x: print(x, flush=True),
+    )  # fmt: skip
+    save_meta()
+    (out / "DONE").write_text(commit + "\n")
     print(f"done in {meta['seconds']} s")
 
 

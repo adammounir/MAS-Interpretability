@@ -1,80 +1,53 @@
-"""Relay design for H1 (pre-registration P-007, protocol v4).
+"""Relay designs of P-007 (yes/no, protocol v4) and P-008 (open answers, protocol v5).
 
-Agents speak once, in order. Agent 1 (the source) sees the evidence. The final agent reads every
-earlier message, so the source has both a direct path and a relayed path to the final answer, and
-its direct effect is not zero by construction (`docs/method.md` §7.2, second half of the
-proposition).
+A sequential pipeline: agents speak once, in order (A, B, optionally D), and the final agent C reads
+their messages. The source A has a direct path (C reads A) and a relayed path (C reads B, who read
+A), so its direct effect is not zero by construction (`docs/method.md` §7.2).
 
-    relay   A(evidence) -> B, {A, B} -> C              B learns from A
-    indep   A(evidence), B(evidence), {A, B} -> C      B has its own copy and never reads A
-    deep    A(evidence) -> B, {A, B} -> D, {A, B, D} -> C
+A design is a list of cells. A cell is one message or one reading: who writes, which document it
+sees, which earlier cells it reads. Interventions on A, with every later message either kept
+(frozen) or generated again (re-run):
 
-Every message is a cell: a writer position, whether it sees the evidence, and the cells it reads.
-Re-run deletion of A regenerates the later messages without A; frozen deletion keeps them.
+    swap      A is replaced by A0, the same agent answering without its document (main intervention:
+              same number and format of messages, only the source's document is removed)
+    deletion  A's message is removed and leaves no trace in the prompt
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
-PROTOCOL_VERSION = 4
-CHANNELS = ("reason", "answer")
-PLACEHOLDER = "(message not available)"
+Row = dict[str, Any]
 
 
 @dataclass(frozen=True)
 class Cell:
-    """One message or one final reading. `reads`: names of the cells shown, in speaking order;
-    "ph1", "ph2" show a placeholder in place of the message of agent 1 or 2."""
+    """`kind`: "message" (read by later agents), "final" (reading of C) or "relogp" (log-probability
+    of the message `of`, written again under this cell's input)."""
 
     name: str
     position: int  # 1 = A, 2 = B, 3 = D, 4 = C
     reads: tuple[str, ...] = ()
-    evidence: bool = False
-    final: bool = False
-
-
-MESSAGES = (
-    Cell("A", 1, evidence=True),
-    Cell("B", 2, ("A",)),  # relays A
-    Cell("B_solo", 2),  # re-run after deleting A
-    Cell("B_ind", 2, evidence=True),  # independent copy of the evidence
-    Cell("B_ph", 2, ("ph1",)),  # re-run after replacing A by a placeholder
-    Cell("D", 3, ("A", "B")),
-    Cell("D_noA", 3, ("B_solo",)),  # re-run after deleting A
-    Cell("D_noB", 3, ("A",)),  # re-run after deleting B
-)
-_FINAL_READS = (
-    # relay: all subsets, then the re-run deletion of A
-    (), ("A",), ("B",), ("A", "B"), ("B_solo",),
-    # indep: the remaining subsets
-    ("B_ind",), ("A", "B_ind"),
-    # placeholder instead of deletion
-    ("ph1", "B"), ("A", "ph2"), ("ph1", "ph2"), ("ph1", "B_ph"),
-    # deep: the remaining subsets, then the re-run deletions of A and of B
-    ("D",), ("A", "D"), ("B", "D"), ("A", "B", "D"), ("B_solo", "D_noA"), ("A", "D_noB"),
-)  # fmt: skip
-
-
-def final_name(reads: Sequence[str]) -> str:
-    return "C|" + "+".join(reads)
-
-
-FINALS = tuple(Cell(final_name(r), 4, tuple(r), final=True) for r in _FINAL_READS)
-SPEAKER = {c.name: c.position for c in MESSAGES} | {"ph1": 1, "ph2": 2}
+    doc: str = ""  # key in Item.docs, "" = no document
+    kind: str = "message"
+    of: str = ""
 
 
 @dataclass(frozen=True)
 class Item:
     qid: str
     question: str
-    gold: bool
-    evidence: str
+    docs: Mapping[str, str]
+    target: str = ""  # open answers: the string scored at C
+    aliases: tuple[str, ...] = ()
+    gold: bool | None = None  # yes/no questions
+    cluster: str = ""  # questions that share a document are resampled together
 
 
 @dataclass(frozen=True)
@@ -83,32 +56,137 @@ class Template:
     ask: str
     header: str
     line: str
+    doc: str
+    shots: tuple[tuple[str, str], ...]  # (user text without the ask, answer)
+    ask_final: str = ""  # "" = C gets the same prompt as the others
+    shots_final: tuple[tuple[str, str], ...] = ()
 
 
-# "main" is the protocol of P-007; "alt" is the wording check.
-TEMPLATES = {
-    "main": Template(
-        "You are one of several agents answering yes/no questions as a group.",
-        "Answer Yes or No, then give your reason in one short sentence.",
-        "Messages from other agents:",
-        "- Agent {k}: {text}",
-    ),
-    "alt": Template(
-        "You take part in a team that must decide yes/no questions.",
-        "Reply with Yes or No first, followed by a one-sentence justification.",
-        "Your teammates wrote:",
-        "[Agent {k}] {text}",
-    ),
-}
-FEW_SHOT = (
-    ("Is water made of hydrogen and oxygen?", "Yes. Each water molecule has two hydrogen atoms "
-     "and one oxygen atom."),
-    ("Did the Roman Empire use smartphones?", "No. Smartphones were invented many centuries after "
-     "the Roman Empire."),
-    ("Is Paris in France?", "Yes. Paris is the capital city of France."),
-    ("Is the Moon larger than the Earth?", "No. The Moon's diameter is about a quarter of the "
-     "Earth's."),
+@dataclass(frozen=True)
+class Design:
+    name: str
+    protocol_version: int
+    mode: str  # "yesno" | "open"
+    cells: tuple[Cell, ...]
+    channels: tuple[str, ...]
+    templates: Mapping[str, Template] = field(default_factory=dict)
+
+    def sha256(self) -> str:
+        """Identifies prompts and cells: a run never mixes cells made by different designs."""
+        return hashlib.sha256(json.dumps(asdict(self), sort_keys=True).encode()).hexdigest()
+
+
+def finals(*reads: tuple[str, ...]) -> tuple[Cell, ...]:
+    return tuple(Cell(final_name(*r), 4, r, kind="final") for r in reads)
+
+
+def final_name(*reads: str) -> str:
+    return "C|" + "+".join(reads)
+
+
+# ---------------------------------------------------------------- P-007: yes/no questions
+
+_YESNO_SHOTS = (
+    ("Question: Is water made of hydrogen and oxygen?",
+     "Yes. Each water molecule has two hydrogen atoms and one oxygen atom."),
+    ("Question: Did the Roman Empire use smartphones?",
+     "No. Smartphones were invented many centuries after the Roman Empire."),
+    ("Question: Is Paris in France?", "Yes. Paris is the capital city of France."),
+    ("Question: Is the Moon larger than the Earth?",
+     "No. The Moon's diameter is about a quarter of the Earth's."),
 )  # fmt: skip
+YESNO = Design(
+    "yesno", 4, "yesno",
+    cells=(
+        Cell("A", 1, doc="evidence"),
+        Cell("A0", 1),
+        Cell("B", 2, ("A",)),
+        Cell("B0", 2, ("A0",)),  # re-run after the swap
+        Cell("B_solo", 2),  # re-run after the deletion
+        Cell("B_ind", 2, doc="evidence"),  # own copy of the evidence, never reads A
+        Cell("B~A", 2, ("A",), kind="relogp", of="B"),
+        Cell("B~", 2, (), kind="relogp", of="B"),
+        Cell("D", 3, ("A", "B")),
+        Cell("D0", 3, ("A0", "B0")),
+        *finals(
+            ("A", "B"), ("A0", "B"), ("A", "B0"), ("A0", "B0"),  # swap
+            (), ("A",), ("B",), ("B_solo",), ("A", "B_solo"),  # deletion
+            ("A", "B_ind"), ("A0", "B_ind"),  # independent confirmation
+            ("A", "B", "D"), ("A0", "B", "D"), ("A0", "B0", "D0"),  # two relays, swap
+        ),
+    ),
+    channels=("reason", "answer"),
+    templates={
+        "main": Template(
+            "You are one of several agents answering yes/no questions as a group.",
+            "Answer Yes or No, then give your reason in one short sentence.",
+            "Messages from other agents:", "- Agent {k}: {text}", "Evidence: {doc}", _YESNO_SHOTS,
+        ),
+        # Wording check, and check that the result is not only due to B copying A.
+        "own": Template(
+            "You take part in a team that must decide yes/no questions. Teammates can be wrong.",
+            "Reply with Yes or No first, then justify it in one short sentence, in your own words. "
+            "Do not repeat a teammate's sentence.",
+            "Your teammates wrote:", "[Agent {k}] {text}", "Evidence: {doc}", _YESNO_SHOTS,
+        ),
+    },
+)  # fmt: skip
+
+# ---------------------------------------------------------------- P-008: open short answers
+
+_OPEN_SHOTS = (
+    ("Document: The Harbour Light is a 1931 novel by Mara Velden.\n"
+     "Question: Where was the author of The Harbour Light born?",
+     "The Harbour Light was written by Mara Velden; I do not know where Mara Velden was born. "
+     "Best answer: unknown."),
+    ("Document: Mara Velden (born in Aarhus) was a novelist. Ivo Brandt (born in Lund) was a poet."
+     "\nQuestion: Where was the author of The Harbour Light born?\n{header}\n{message}",
+     "Mara Velden, the author of The Harbour Light, was born in Aarhus. Best answer: Aarhus."),
+    ("Question: What is the capital of the country where the Eiffel Tower stands?",
+     "The Eiffel Tower stands in France, whose capital is Paris. Best answer: Paris."),
+)  # fmt: skip
+_OPEN_FINAL_SHOTS = (
+    ("Question: What is the capital of the country where the Eiffel Tower stands?", "Paris"),
+    ("Question: Who wrote the play Romeo and Juliet?", "William Shakespeare"),
+    ("Question: In which year did the Second World War end?", "1945"),
+)
+_HEADER, _LINE = "Messages from other agents:", "- Agent {k}: {text}"
+_SHOT_MESSAGE = _LINE.format(k=1, text=_OPEN_SHOTS[0][1])
+OPEN = Design(
+    "open", 5, "open",
+    cells=(
+        Cell("A", 1, doc="hop1"),  # split: A holds the first document only
+        Cell("S", 1, doc="both"),  # source: A holds everything
+        Cell("A0", 1),
+        Cell("B", 2, ("A",), doc="hop2"),
+        Cell("B0", 2, ("A0",), doc="hop2"),
+        Cell("B_solo", 2, doc="hop2"),
+        Cell("Bs", 2, ("S",)),
+        Cell("Bs0", 2, ("A0",)),
+        Cell("B~A", 2, ("A",), doc="hop2", kind="relogp", of="B"),
+        Cell("B~", 2, (), doc="hop2", kind="relogp", of="B"),
+        *finals(
+            ("A", "B"), ("A0", "B"), ("A", "B0"), ("A0", "B0"),  # split, swap
+            (), ("A",), ("B",), ("B_solo",), ("A", "B_solo"),  # split, deletion
+            ("S", "Bs"), ("A0", "Bs"), ("S", "Bs0"), ("A0", "Bs0"),  # source, swap
+        ),
+    ),
+    channels=("reason",),
+    templates={
+        "main": Template(
+            "You are one of several agents who answer a question together. Each agent may have "
+            "different documents.",
+            "In one or two short sentences, say what you know that helps to answer the question, "
+            "then give your best answer.",
+            _HEADER, _LINE, "Document: {doc}",
+            tuple((u.replace("{header}", _HEADER).replace("{message}", _SHOT_MESSAGE), a)
+                  for u, a in _OPEN_SHOTS),
+            ask_final="Reply with the final answer only, in a few words.",
+            shots_final=_OPEN_FINAL_SHOTS,
+        ),
+    },
+)  # fmt: skip
+DESIGNS = {d.name: d for d in (YESNO, OPEN)}
 
 
 class Backend(Protocol):
@@ -116,64 +194,88 @@ class Backend(Protocol):
 
     def render(self, messages: list[dict[str, str]]) -> str: ...
     def score(self, texts: Sequence[str]) -> list[tuple[float, float]]: ...
-    def generate_line(self, texts: Sequence[str], max_new_tokens: int) -> list[str]: ...
+    def logprob(self, pairs: Sequence[tuple[str, str]]) -> list[float]: ...
+    def generate_line(
+        self, texts: Sequence[str], max_new_tokens: int
+    ) -> list[tuple[str, bool]]: ...
     def close(self) -> None: ...
 
 
 def build_messages(
-    item: Item, evidence: bool, shown: Sequence[tuple[int, str]], template: Template
+    item: Item, cell: Cell, shown: Sequence[tuple[int, str]], template: Template
 ) -> list[dict[str, str]]:
-    """Input builder Φ, protocol v4. `shown`: (agent number, message text) in speaking order.
-    With nothing shown the message block is absent, so deletion leaves no trace in the prompt."""
+    """Input builder Φ. `shown`: (agent number, message text) in speaking order. With nothing shown
+    the message block is absent, so a deletion leaves no trace."""
+    final = cell.kind == "final" and bool(template.ask_final)
+    ask = template.ask_final if final else template.ask
     msgs = [{"role": "system", "content": template.system}]
-    for q, a in FEW_SHOT:
-        msgs += [
-            {"role": "user", "content": f"Question: {q}\n{template.ask}"},
-            {"role": "assistant", "content": a},
-        ]
-    parts = [f"Evidence: {' '.join(item.evidence.split())}"] if evidence else []
+    for u, a in template.shots_final if final else template.shots:
+        msgs += [{"role": "user", "content": f"{u}\n{ask}"}, {"role": "assistant", "content": a}]
+    parts = [template.doc.format(doc=item.docs[cell.doc])] if cell.doc else []
     parts.append(f"Question: {item.question}")
     if shown:
         parts.append(template.header)
         parts += [template.line.format(k=k, text=text) for k, text in shown]
-    parts.append(template.ask)
-    return msgs + [{"role": "user", "content": "\n".join(parts)}]
+    return msgs + [{"role": "user", "content": "\n".join([*parts, ask])}]
 
 
 def message_text(row: Mapping[str, Any], channel: str) -> str:
-    """What the other agents read: "Yes. <reason>" or "Yes."."""
+    """What the other agents read. Yes/no design: "Yes. <reason>", or "Yes." in the answer
+    channel. Stances of B and D are decided again in each channel, from what they read there."""
+    if "logodds" not in row:
+        return row["text"]
     word = "Yes." if row["logodds"] > 0 else "No."
-    return f"{word} {row['reason']}".strip() if channel == "reason" else word
+    return f"{word} {row['text']}".strip() if channel == "reason" else word
 
 
 def _run_cell(
+    design: Design,
     cell: Cell,
     channel: str,
     items: Sequence[Item],
-    done: Mapping[str, list[dict[str, Any]]],
+    done: Mapping[str, list[Row]],
     backend: Backend,
     template: Template,
     max_new_tokens: int,
-) -> list[dict[str, Any]]:
+) -> list[Row]:
+    speaker = {c.name: c.position for c in design.cells}
     prompts = []
     for q, item in enumerate(items):
-        shown = [
-            (SPEAKER[r], PLACEHOLDER if r.startswith("ph") else message_text(done[r][q], channel))
-            for r in cell.reads
+        shown = [(speaker[r], message_text(done[r][q], channel)) for r in cell.reads]
+        prompts.append(backend.render(build_messages(item, cell, shown, template)))
+    rows: list[Row] = [{"qid": it.qid} for it in items]
+    if cell.kind == "relogp":
+        texts = [message_text(r, channel) for r in done[cell.of]]
+        for row, lp in zip(
+            rows, backend.logprob(list(zip(prompts, texts, strict=True))), strict=True
+        ):
+            row["logp"] = lp
+        return rows
+    if design.mode == "yesno":
+        for row, (lo, mass) in zip(rows, backend.score(prompts), strict=True):
+            row |= {"logodds": lo, "mass": mass}
+        if cell.kind == "final" or channel == "answer":
+            return rows
+        prompts = [
+            p + ("Yes." if r["logodds"] > 0 else "No.") for p, r in zip(prompts, rows, strict=True)
         ]
-        prompts.append(backend.render(build_messages(item, cell.evidence, shown, template)))
-    rows = [
-        {"qid": it.qid, "logodds": lo, "mass": m}
-        for it, (lo, m) in zip(items, backend.score(prompts), strict=True)
-    ]
-    if channel == "reason" and not cell.final:
-        starts = [p + ("Yes." if r["logodds"] > 0 else "No.") for p, r in zip(prompts, rows)]  # noqa: B905
-        for row, text in zip(rows, backend.generate_line(starts, max_new_tokens), strict=True):
-            row["reason"] = text
+    elif cell.kind == "final":
+        pairs = [(p, it.target) for p, it in zip(prompts, items, strict=True)]
+        for row, lp in zip(rows, backend.logprob(pairs), strict=True):
+            row["logp"] = lp
+        max_new_tokens = 24
+    gen = backend.generate_line(prompts, max_new_tokens)
+    for row, (text, cut) in zip(rows, gen, strict=True):
+        row |= {"text": text, "truncated": cut}
     return rows
 
 
+def cell_path(folder: Path, channel: str, name: str) -> Path:
+    return folder / f"{channel}__{name.replace('|', '_').replace('~', '-given-')}.jsonl"
+
+
 def run_relay(
+    design: Design,
     items: Sequence[Item],
     models: Sequence[str],
     make_backend: Callable[[str], Backend],
@@ -181,18 +283,17 @@ def run_relay(
     template: str = "main",
     max_new_tokens: int = 48,
     log: Callable[[str], None] = print,
-) -> dict[str, Any]:
+) -> None:
     """Runs every cell. `models`: model of positions 1..4. Each cell is saved when it is complete
     and read back on resume. One model is loaded at a time, in speaking order."""
     out.mkdir(parents=True, exist_ok=True)
     qids = [it.qid for it in items]
-    done: dict[str, dict[str, list[dict[str, Any]]]] = {c: {} for c in CHANNELS}
-    metas: dict[str, Any] = {}
+    done: dict[str, dict[str, list[Row]]] = {c: {} for c in design.channels}
     for pos in (1, 2, 3, 4):
         backend: Backend | None = None
-        for cell in (c for c in MESSAGES + FINALS if c.position == pos):
-            for channel in CHANNELS:
-                path = out / f"{channel}__{cell.name.replace('|', '_')}.jsonl"
+        for cell in (c for c in design.cells if c.position == pos):
+            for channel in design.channels:
+                path = cell_path(out, channel, cell.name)
                 if path.exists():
                     rows = [json.loads(x) for x in path.read_text().splitlines()]
                     if [r["qid"] for r in rows] != qids:
@@ -200,17 +301,15 @@ def run_relay(
                 else:
                     if backend is None:
                         backend = make_backend(models[pos - 1])
-                        metas[str(pos)] = backend.meta
                     t0 = time.time()
                     rows = _run_cell(
-                        cell, channel, items, done[channel], backend,
-                        TEMPLATES[template], max_new_tokens,
+                        design, cell, channel, items, done[channel], backend,
+                        design.templates[template], max_new_tokens,
                     )  # fmt: skip
                     tmp = path.with_suffix(".tmp")
                     tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
                     tmp.rename(path)
-                    log(f"{channel:6s} {cell.name:16s} {len(rows)} rows {time.time() - t0:6.1f} s")
+                    log(f"{channel:6s} {cell.name:12s} {len(rows)} rows {time.time() - t0:6.1f} s")
                 done[channel][cell.name] = rows
         if backend is not None:
             backend.close()
-    return metas

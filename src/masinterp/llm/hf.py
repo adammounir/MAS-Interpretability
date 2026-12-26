@@ -1,4 +1,4 @@
-"""Transformers backend: Yes/No log-odds from one forward pass, and greedy one-line reasons.
+"""Transformers backend: Yes/No log-odds, log-probability of a string, greedy one-line messages.
 
 One model on the accelerator at a time. Snapshots are read from the local Hugging Face cache only.
 """
@@ -90,12 +90,14 @@ class HFBackend:
     def render(self, messages: list[dict[str, str]]) -> str:
         return self.tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
 
-    def _batched(self, texts: Sequence[str], fn: Callable[[list[str]], list[Any]]) -> list[Any]:
-        """Unique texts, longest first; the batch is halved after an out-of-memory error."""
-        uniq = list(dict.fromkeys(texts))
-        lens = [len(x) for x in self.tok(uniq, add_special_tokens=False)["input_ids"]]
+    def _batched(
+        self, items: Sequence[Any], length: Callable[[Any], int], fn: Callable[[list[Any]], list]
+    ) -> list[Any]:
+        """Unique items, longest first; the batch is halved after an out-of-memory error."""
+        uniq = list(dict.fromkeys(items))
+        lens = [length(x) for x in uniq]
         order = sorted(range(len(uniq)), key=lambda k: (-lens[k], k))
-        out: dict[str, Any] = {}
+        out: dict[Any, Any] = {}
         k, bs = 0, self.batch_size
         while k < len(order):
             chunk = [uniq[j] for j in order[k : k + bs]]
@@ -113,36 +115,70 @@ class HFBackend:
                 continue
             out.update(zip(chunk, res, strict=True))
             k += len(chunk)
-        return [out[t] for t in texts]
+        return [out[t] for t in items]
 
-    def _encode(self, texts: list[str]) -> Any:
-        return self.tok(texts, return_tensors="pt", padding=True, add_special_tokens=False).to(
-            self.model.device
-        )
+    def _ids(self, text: str) -> list[int]:
+        return self.tok(text, add_special_tokens=False)["input_ids"]
+
+    def _pad(self, seqs: list[list[int]]) -> dict[str, Any]:
+        """Left padding, with position ids that start at 0 on the first real token."""
+        torch, n = self.torch, max(map(len, seqs))
+        ids = torch.full((len(seqs), n), self.tok.pad_token_id)
+        mask = torch.zeros((len(seqs), n), dtype=torch.long)
+        for r, x in enumerate(seqs):
+            ids[r, n - len(x) :] = torch.tensor(x)
+            mask[r, n - len(x) :] = 1
+        pos = (mask.cumsum(-1) - 1).clamp(min=0)
+        dev = self.model.device
+        return {
+            "input_ids": ids.to(dev),
+            "attention_mask": mask.to(dev),
+            "position_ids": pos.to(dev),
+        }
 
     def score(self, texts: Sequence[str]) -> list[tuple[float, float]]:
         """(log P(YES) - log P(NO), Yes/No mass) at the next position (`docs/method.md` §3)."""
         torch = self.torch
 
         def fn(chunk: list[str]) -> list[tuple[float, float]]:
-            enc = self._encode(chunk)
-            pos = (enc["attention_mask"].cumsum(-1) - 1).clamp(min=0)
             with torch.inference_mode():
-                logits = self.model(**enc, position_ids=pos, logits_to_keep=1).logits[:, -1]
+                enc = self._pad([self._ids(t) for t in chunk])
+                logits = self.model(**enc, logits_to_keep=1).logits[:, -1]
             logp = torch.log_softmax(logits.float(), dim=-1)
             ly = torch.logsumexp(logp[:, self.yes_ids], dim=-1)
             ln = torch.logsumexp(logp[:, self.no_ids], dim=-1)
             mass = torch.exp(torch.logaddexp(ly, ln))
             return list(zip((ly - ln).cpu().tolist(), mass.cpu().tolist(), strict=True))
 
-        return self._batched(texts, fn)
+        return self._batched(texts, lambda t: len(self._ids(t)), fn)
 
-    def generate_line(self, texts: Sequence[str], max_new_tokens: int) -> list[str]:
-        """Greedy continuation, cut at the first line break."""
+    def logprob(self, pairs: Sequence[tuple[str, str]]) -> list[float]:
+        """Summed log P(continuation + end-of-turn | prompt). The two parts are tokenized apart, so
+        the prompt tokens are the same whatever the continuation."""
+        torch = self.torch
+
+        def fn(chunk: list[tuple[str, str]]) -> list[float]:
+            tgt = [self._ids(c) + [self.tok.eos_token_id] for _, c in chunk]
+            full = [self._ids(p) + t for (p, _), t in zip(chunk, tgt, strict=True)]
+            keep = max(map(len, tgt)) + 1
+            with torch.inference_mode():
+                logits = self.model(**self._pad(full), logits_to_keep=keep).logits
+            out = []
+            for row, t in zip(logits, tgt, strict=True):
+                lp = torch.log_softmax(row[-len(t) - 1 : -1].float(), dim=-1)
+                idx = torch.tensor(t, device=lp.device)[:, None]
+                out.append(float(lp.gather(1, idx).sum()))
+            return out
+
+        return self._batched(pairs, lambda x: len(self._ids(x[0])) + len(self._ids(x[1])), fn)
+
+    def generate_line(self, texts: Sequence[str], max_new_tokens: int) -> list[tuple[str, bool]]:
+        """Greedy continuation cut at the first line break, and whether the token limit cut it."""
         torch, tok = self.torch, self.tok
 
-        def fn(chunk: list[str]) -> list[str]:
-            enc = self._encode(chunk)
+        def fn(chunk: list[str]) -> list[tuple[str, bool]]:
+            enc = self._pad([self._ids(t) for t in chunk])
+            del enc["position_ids"]  # generate() derives them from the mask
             with torch.inference_mode():
                 gen = self.model.generate(
                     **enc,
@@ -154,13 +190,14 @@ class HFBackend:
                     repetition_penalty=1.0,
                     pad_token_id=tok.pad_token_id,
                 )
-            new = gen[:, enc["input_ids"].shape[1] :]
-            return [
-                s.strip().split("\n")[0].strip()
-                for s in tok.batch_decode(new, skip_special_tokens=True)
-            ]
+            res = []
+            for row in gen[:, enc["input_ids"].shape[1] :].tolist():
+                text = tok.decode(row, skip_special_tokens=True).strip()
+                ended = any(t in (tok.eos_token_id, tok.pad_token_id) for t in row)
+                res.append((text.split("\n")[0].strip(), not ended and "\n" not in text))
+            return res
 
-        return self._batched(texts, fn)
+        return self._batched(texts, lambda t: len(self._ids(t)), fn)
 
     def close(self) -> None:
         self.model = None
