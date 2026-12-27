@@ -217,6 +217,11 @@ Format: `D-xxx - decision. Rationale.`
 - **Checks.** Log and logit scales, deletion, rotations, `small_open` in bf16 (500 questions), `substituted` (473 MuSiQue questions with a false answer in the documents: the models cannot know it; it adds a conflict with their knowledge).
 - **Pilot and gate.** The 150 pilot questions per dataset, 3 rotations. In each dataset: TE >= 0.10 with a 95% interval above 0; expected half-width of R <= 0.10. R is neither printed nor saved.
 - **Cost.** From the timings of the P-008 pilot (5.3 s per question and rotation): pilot 1.7 GPU-h, the rest about 20 GPU-h.
+- **Pilot result (2026-12-27, before the full runs).** Gate passed. MuSiQue: TE 0.402 [0.334, 0.470], expected half-width of R 0.022. HotpotQA: TE 0.332 [0.265, 0.400], 0.024. R was not computed.
+- **Messages read.** 120 messages (24 seeded draws of a question and rotation; cells A, A0, B, B0, B_ind; the final answers of C were not opened). Nothing breaks the format; 2 are flagged as truncated, 1 of them before its best answer. Three facts limit what can be concluded:
+  - B gives the same best answer as A in 23 of 24 cases, often almost word for word. P-009 measures credit under near-faithful relaying, not when the relay adds something.
+  - A0 rarely says "unknown" (3 of 24): in 17 of 24 it states a wrong answer with confidence, and B0 usually repeats it. The swap compares "A with the documents" to "A guessing", not to a silent A; the deletion setting covers the latter.
+  - A misses the reference answer in 5 of 24 cases (4 errors or ambiguous questions, 1 wrong reference). The effect on the reference answer includes these cases.
 
 ### Asked by the reviews, not in P-007 / P-008 / P-009
 From the saved messages, C only, later: attention or gradient credit; the relay shown first in P-007; A repeated under B's name (what does pure repetition give?). Needs new runs: sentence-level ContextCite (needs D-001 or a finer unit); an LLM judge asked for the source; several sampled messages per cell; the same test inside a real multi-round debate; more than three model families. Attention or gradient credit and a multi-round debate are the most likely requests of an outside reviewer.
