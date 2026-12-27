@@ -220,7 +220,7 @@ Format: `D-xxx - decision. Rationale.`
 - **Pilot result (2026-12-27, before the full runs).** Gate passed. MuSiQue: TE 0.402 [0.334, 0.470], expected half-width of R 0.022. HotpotQA: TE 0.332 [0.265, 0.400], 0.024. R was not computed.
 - **Messages read.** 120 messages (24 seeded draws of a question and rotation; cells A, A0, B, B0, B_ind; the final answers of C were not opened). Nothing breaks the format; 2 are flagged as truncated, 1 of them before its best answer. Three facts limit what can be concluded:
   - B gives the same best answer as A in 23 of 24 cases, often almost word for word. P-009 measures credit under near-faithful relaying, not when the relay adds something.
-  - A0 rarely says "unknown" (3 of 24): in 17 of 24 it states a wrong answer with confidence, and B0 usually repeats it. The swap compares "A with the documents" to "A guessing", not to a silent A; the deletion setting covers the latter.
+  - A0 rarely says "unknown" (4 of 24): in 17 of 24 it states a wrong answer with confidence, and B0 usually repeats it. The swap compares "A with the documents" to "A guessing", not to a silent A; the deletion setting covers the latter.
   - A misses the reference answer in 5 of 24 cases (4 errors or ambiguous questions, 1 wrong reference). The effect on the reference answer includes these cases.
 
 ### Asked by the reviews, not in P-007 / P-008 / P-009
