@@ -204,7 +204,7 @@ Format: `D-xxx - decision. Rationale.`
 - **Between datasets.** R(StrategyQA) - R(BoolQ) with its interval: two different labels are not a difference.
 - **Also reported.** `direct_given_b0` / TE next to R (if R is low and this is high, A is sufficient but redundant, and "the effect goes mainly through B" is not written); the mean of the per-rotation shares; the stratum where fewer than half of B's words come from A. "Single-model credit" is written in general only if deletion agrees with swap.
 - **Cost changes.** `small` goes from the whole splits to 500 questions x 3 rotations. `int8` stays; if it fails, the report lists it as missing.
-- **Config.** `experiments/configs/p007_full.yaml`; `p007_relay.yaml` stays as it was for the pilots. Expected: about 30 GPU-h (17 for the main runs), from the pilot's 4 s per question and rotation.
+- **Config.** `experiments/configs/p007_full.yaml`; `p007_relay.yaml` stays as it was for the pilots. Expected: about 31 GPU-h (17 for the main runs), from the pilot's 4 s per question and rotation; 8-bit may be slower.
 
 ### P-009 - The question of P-007 on open answers (written 2026-12-27, before any of these runs; the full runs of P-008 are not launched)
 - **P-008 failed its gate** and is reported as such. MuSiQue: TE 0.072 [0.030, 0.115], half-width 0.105 (passes). HotpotQA: TE 0.041 [-0.00002, 0.083], half-width 0.30 (limit 0.15). With the first document alone A rarely has the answer, and reading A often lowers B's accuracy. Whether relay under-crediting holds when each agent has **part** of the information stays open: P-009 does not test it, because B holds nothing and can only relay.
@@ -216,7 +216,7 @@ Format: `D-xxx - decision. Rationale.`
 - **Secondary (exploratory).** R on C's accuracy with aliases; relay shown before the source; deletion and composed estimates; strata by copying; lexical provenance.
 - **Checks.** Log and logit scales, deletion, rotations, `small_open` in bf16 (500 questions), `substituted` (473 MuSiQue questions with a false answer in the documents: the models cannot know it; it adds a conflict with their knowledge).
 - **Pilot and gate.** The 150 pilot questions per dataset, 3 rotations. In each dataset: TE >= 0.10 with a 95% interval above 0; expected half-width of R <= 0.10. R is neither printed nor saved.
-- **Cost.** Pilot about 1 GPU-h, the rest about 12 GPU-h.
+- **Cost.** From the timings of the P-008 pilot (5.3 s per question and rotation): pilot 1.7 GPU-h, the rest about 20 GPU-h.
 
 ### Asked by the reviews, not in P-007 / P-008 / P-009
 From the saved messages, C only, later: attention or gradient credit; the relay shown first in P-007; A repeated under B's name (what does pure repetition give?). Needs new runs: sentence-level ContextCite (needs D-001 or a finer unit); an LLM judge asked for the source; several sampled messages per cell; the same test inside a real multi-round debate; more than three model families. Attention or gradient credit and a multi-round debate are the most likely requests of an outside reviewer.
