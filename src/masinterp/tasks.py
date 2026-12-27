@@ -261,7 +261,7 @@ def load_items(
     root = local_snapshot(src["repo"], "dataset")
     path = root / src["file"]
     if name == "musique":
-        records = _musique_records([json.loads(x) for x in path.read_text().splitlines()])
+        records = _musique_records([json.loads(x) for x in path.read_text().split("\n") if x])
     else:
         records = _hotpot_records(pd.read_parquet(path).to_dict("records"))
     items = open_items(name, records, question_set, seed)

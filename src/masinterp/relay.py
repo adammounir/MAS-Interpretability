@@ -186,7 +186,36 @@ OPEN = Design(
         ),
     },
 )  # fmt: skip
-DESIGNS = {d.name: d for d in (YESNO, OPEN)}
+
+# P-009: the cells of P-007 on open answers. A holds both documents, B and C hold nothing. The
+# prompts are those of P-008.
+OPEN_SOURCE = Design(
+    "open_source", 5, "open",
+    cells=(
+        Cell("A", 1, doc="both"),
+        Cell("A0", 1),
+        Cell("B", 2, ("A",)),
+        Cell("B0", 2, ("A0",)),
+        Cell("B_solo", 2),
+        Cell("B_ind", 2, doc="both"),  # own copy of the documents, never reads A
+        Cell("B~A", 2, ("A",), kind="relogp", of="B"),
+        Cell("B~", 2, (), kind="relogp", of="B"),
+        *finals(
+            ("A", "B"), ("A0", "B"), ("A", "B0"), ("A0", "B0"),  # swap
+            (), ("A",), ("B",), ("B_solo",), ("A", "B_solo"),  # deletion
+            ("A", "B_ind"), ("A0", "B_ind"),  # independent confirmation
+            ("B", "A"), ("B", "A0"), ("B0", "A0"),  # swap, the relay shown first
+        ),
+    ),
+    channels=("reason",),
+    templates=OPEN.templates,
+)  # fmt: skip
+DESIGNS = {d.name: d for d in (YESNO, OPEN, OPEN_SOURCE)}
+
+
+def read_jsonl(path: Path) -> list[Row]:
+    """Not `splitlines()`, which also cuts at the line separators a message may contain (U+2028)."""
+    return [json.loads(x) for x in path.read_text().split("\n") if x]
 
 
 class Backend(Protocol):
@@ -295,7 +324,7 @@ def run_relay(
             for channel in design.channels:
                 path = cell_path(out, channel, cell.name)
                 if path.exists():
-                    rows = [json.loads(x) for x in path.read_text().splitlines()]
+                    rows = read_jsonl(path)
                     if [r["qid"] for r in rows] != qids:
                         raise RuntimeError(f"{path}: other questions than this run")
                 else:

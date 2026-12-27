@@ -26,6 +26,8 @@
 - *Who makes the decision? Auditing an agentic LLM pipeline for illicit cryptocurrency transaction monitoring.* arXiv:2611.29829, 2026 (causation, interventional Shapley and mediation in one pipeline).
 - *Explaining the reasoning of large language models using attribution graphs* (CAGE). arXiv:2512.15663, 2025 (credit composed along paths inside one model).
 - *LaunderBench: A controlled diagnostic of provenance use and handoffs in LLM research agents.* arXiv:2611.38579, 2026 (shared origin vs independent sources; tests answers, not credit).
+- Gao et al. *Copies or sources? Measuring how LLM aggregators count restated evidence in multi-agent systems.* arXiv:2610.06192, 2026 (how much an aggregator weighs repetitions against independent sources; to read in full before writing).
+- Guo, Long, Zhang. *BLADE: Auditing information use for failure attribution in LLM multi-agent systems.* arXiv:2610.18780, 2026.
 - Triantafyllou et al. *Agent-specific effects.* ICML 2024 (effects through other agents in multi-agent MDPs).
 
 ## Internals of agents and mechanistic interpretability

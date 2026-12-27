@@ -1,4 +1,4 @@
-"""Pilot gate and pre-registered analysis of P-007 / P-008.
+"""Pilot gate and pre-registered analysis of P-007, P-008 and P-009.
 
 python scripts/analyze_relay.py --config <yaml> --group pilot --gate   (exit 1 if the gate fails)
 python scripts/analyze_relay.py --config <yaml> --group main
@@ -18,9 +18,14 @@ import yaml
 
 from masinterp.metrics.stats import verdict
 from masinterp.relay import DESIGNS
-from masinterp.relay_analysis import load_run, summarize
+from masinterp.relay_analysis import SCALES, load_run, summarize
 
+OPEN_STRATA = {
+    "b_not_copied": lambda e: e["copy.exact"] == 0,
+    "b_mostly_new_words": lambda e: e["copy.overlap"] < 0.5,
+}
 STRATA = {
+    **OPEN_STRATA,
     "a0_agrees": lambda e: e["is.a0_agrees"] == 1,
     "a0_differs": lambda e: e["is.a0_agrees"] == 0,
     "b0_agrees": lambda e: e["is.b0_agrees"] == 1,
@@ -28,7 +33,6 @@ STRATA = {
     "a_correct": lambda e: e["is.a_correct"] == 1,
     "a_wrong": lambda e: e["is.a_correct"] == 0,
     "b_same_as_ind": lambda e: e["is.b_same_as_ind"] == 1,
-    "b_not_copied": lambda e: e["copy.exact"] == 0,
 }
 
 
@@ -76,6 +80,18 @@ def gate(cfg: dict, runs: dict[str, list[Path]]) -> dict[str, Any]:
     return {"pass": all(all(r["checks"].values()) for r in out.values()), "datasets": out}
 
 
+def contrast_verdict(share: dict, d: dict) -> str:
+    """Key secondary question: does the frozen credit see that B confirms instead of repeating?"""
+    lo, hi = share["ci95"]
+    if share["te_ci95"][0] <= 0:
+        return "not_testable"
+    if hi < -d["blind"]:
+        return "wrong_way"  # more credit when the relay confirms than when it repeats
+    if -d["blind"] < lo and hi < d["blind"]:
+        return "does_not_separate"
+    return "separates" if lo > d["high"] else "in_between"
+
+
 def analyze(cfg: dict, runs: dict[str, list[Path]]) -> dict[str, Any]:
     p, d = cfg["primary"], cfg["decision"]
     design = DESIGNS[cfg["design"]]
@@ -85,21 +101,29 @@ def analyze(cfg: dict, runs: dict[str, list[Path]]) -> dict[str, Any]:
         res: dict[str, Any] = {
             f"{c}.{scale}": summarize(folders, c, scale, *boot)
             for c in design.channels
-            for scale in ("log", "prob")
+            for scale in SCALES[design.mode]
         }
         main = res[f"{p['channel']}.{p['scale']}"]
         share, te = primary(cfg, main)
         res["verdict"] = verdict(share["ci95"], te["ci95"], d["low"], d["high"], d["over"])
         res["primary_share"] = share
+        if "contrast.frozen" in main["shares"] and "blind" in d:
+            res["relay_vs_independent"] = contrast_verdict(main["shares"]["contrast.frozen"], d)
         res["per_rotation"] = {
             f.name: primary(cfg, summarize([f], p["channel"], p["scale"], *boot))[0]
             for f in folders
         }
-        if design.mode == "yesno":
-            res["strata"] = {
-                k: summarize(folders, p["channel"], p["scale"], *boot, keep=keep)
-                for k, keep in STRATA.items()
-            }
+        res["mean_of_rotation_shares"] = float(
+            np.mean([r["share"] for r in res["per_rotation"].values()])
+        )
+        if "n_checks" in cfg:  # the questions of the checks, for a comparison on the same ones
+            res["first_questions"] = primary(
+                cfg, summarize(folders, p["channel"], p["scale"], *boot, first=cfg["n_checks"])
+            )[0]
+        res["strata"] = {
+            k: summarize(folders, p["channel"], p["scale"], *boot, keep=keep)
+            for k, keep in (STRATA if design.mode == "yesno" else OPEN_STRATA).items()
+        }
         out[ds] = res
     return out
 
@@ -108,32 +132,70 @@ def _side(share: float, d: dict) -> str:
     return "low" if share < d["low"] else "high" if share > d["high"] else "middle"
 
 
+def _difference(a: dict, b: dict) -> dict[str, Any]:
+    """a - b, normal interval, the two samples taken as independent (exact between datasets,
+    conservative between a check and the main runs, which share questions)."""
+    x, se = a["share"] - b["share"], float(np.hypot(a["se"], b["se"]))
+    return {"difference": x, "ci95": (x - 1.96 * se, x + 1.96 * se)}
+
+
 def report(cfg: dict, folder: Path, name: str) -> dict[str, Any]:
-    """Main verdict per dataset, and for each check whether its estimate is on the same side."""
+    """Main verdict per dataset; for each check, whether its estimate is on the same side, its own
+    verdict and its difference from the main share. A check without results is listed as missing."""
     d, p = cfg["decision"], cfg["primary"]
-    load = lambda g: json.loads((folder / f"{name}_{g}" / "summary.json").read_text())  # noqa: E731
+    if p["setting"] != "swap":
+        raise SystemExit("the deletion check only matches the swap setting")
+
+    def load(g: str) -> dict[str, Any]:
+        path = folder / f"{name}_{g}" / "summary.json"
+        return json.loads(path.read_text()) if path.exists() else {}
+
     main, out = load("main"), {}
+    if not main:
+        raise SystemExit("no main analysis")
+    extra = {g: load(g) for g in cfg["checks"]}
+    scales = SCALES[DESIGNS[cfg["design"]].mode]
     for ds, res in main.items():
         side = _side(res["primary_share"]["share"], d)
         s = res[f"{p['channel']}.{p['scale']}"]
-        other = res[f"{p['channel']}.{'prob' if p['scale'] == 'log' else 'log'}"]
         checks = {
             "deletion": s["shares"]["deletion.frozen"],
-            "other_scale": other["shares"][f"{p['setting']}.{p['credit']}"],
+            **{
+                f"scale:{x}": res[f"{p['channel']}.{x}"]["shares"]["swap.frozen"]
+                for x in scales
+                if x != p["scale"]
+            },
             **{f"rotation:{k}": v for k, v in res["per_rotation"].items()},
+            **{g: x[ds]["primary_share"] for g, x in extra.items() if ds in x},
         }
-        for g in cfg["checks"]:
-            if ds in (extra := load(g)):
-                checks[g] = extra[ds]["primary_share"]
         out[ds] = {
             "verdict": res["verdict"],
             "share": res["primary_share"],
+            "relay_vs_independent": res.get("relay_vs_independent"),
             "checks": {
-                k: {**v, "same_side": _side(v["share"], d) == side} for k, v in checks.items()
+                k: {
+                    **v,
+                    "same_side": _side(v["share"], d) == side,
+                    "verdict": verdict(v["ci95"], v["te_ci95"], d["low"], d["high"], d["over"]),
+                    "minus_main": _difference(v, res["primary_share"]),
+                }
+                for k, v in checks.items()
             },
+            "missing_checks": [g for g, x in extra.items() if ds not in x],
         }
         out[ds]["robust"] = all(c["same_side"] for c in out[ds]["checks"].values())
-    out["same_verdict_on_all_datasets"] = len({main[ds]["verdict"] for ds in main}) == 1
+        if ds in extra.get("same", {}) and "first_questions" in res:
+            out[ds]["mixed_minus_same_model"] = _difference(
+                res["first_questions"], extra["same"][ds]["primary_share"]
+            )
+    verdicts = {main[ds]["verdict"] for ds in main}
+    out["same_verdict_on_all_datasets"] = len(verdicts) == 1 and not verdicts & {
+        "inconclusive",
+        "not_testable",
+    }
+    if len(main) == 2:
+        x, y = main
+        out[f"{x}_minus_{y}"] = _difference(main[x]["primary_share"], main[y]["primary_share"])
     return out
 
 
@@ -166,7 +228,7 @@ def main() -> None:
     res = analyze(cfg, runs)
     (out / "summary.json").write_text(json.dumps(res, indent=1))
     for ds, r in res.items():
-        print(ds, r["verdict"], r["primary_share"])
+        print(ds, r["verdict"], r["primary_share"], r.get("relay_vs_independent"))
 
 
 if __name__ == "__main__":

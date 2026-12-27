@@ -14,7 +14,16 @@ import yaml
 
 from masinterp.attribution.subsets import all_subsets, leave_one_out, shapley
 from masinterp.metrics.stats import cluster_bootstrap, verdict
-from masinterp.relay import DESIGNS, OPEN, YESNO, Cell, Item, build_messages, run_relay
+from masinterp.relay import (
+    DESIGNS,
+    OPEN,
+    OPEN_SOURCE,
+    YESNO,
+    Cell,
+    Item,
+    build_messages,
+    run_relay,
+)
 from masinterp.relay_analysis import (
     contains,
     deletion_effects,
@@ -24,6 +33,7 @@ from masinterp.relay_analysis import (
     swap_effects,
 )
 from masinterp.tasks import _hotpot_records, _musique_records, open_items
+from scripts.analyze_relay import analyze, contrast_verdict, report
 
 ROOT = Path(__file__).resolve().parents[1]
 ITEMS = [
@@ -172,7 +182,8 @@ def test_prompts_show_only_what_the_cell_allows():
             assert set(c.reads) <= names
             assert not (c.kind == "final" and c.doc)
             positions = [next(x.position for x in design.cells if x.name == r) for r in c.reads]
-            assert positions == sorted(set(positions)) and all(p < c.position for p in positions)
+            assert len(set(positions)) == len(positions)
+            assert all(p < c.position for p in positions)
 
 
 class OpenMock(YesNoMock):
@@ -200,6 +211,75 @@ def test_open_design(tmp_path):
     assert s["means"]["swap.te"]["mean"] == pytest.approx(0.0)  # B did not need A
     assert s["means"]["lexical.first_is_relay"]["mean"] == 1
     assert s["means"]["correct.C|A+B"]["mean"] == 1
+
+
+def _open_source_run(folder, mock, n=30):
+    docs = {"both": "one | born in Aarhus"}
+    items = [Item(f"q{k}", f"Q{k}?", docs, "Aarhus", cluster=f"c{k}") for k in range(n)]
+    _write_run(folder, OPEN_SOURCE, items)
+    run_relay(OPEN_SOURCE, items, list("abac"), lambda _: mock, folder / "cells",
+              log=lambda _: None)  # fmt: skip
+
+
+class AdditiveOpenMock(OpenMock):
+    """C adds 2 logits per message that holds the answer, from -3."""
+
+    def logprob(self, pairs):
+        logits = [2.0 * p.count("Best answer: Aarhus") - 3.0 for p, _ in pairs]
+        return [-math.log1p(math.exp(-x)) for x in logits]
+
+
+def test_open_source_design(tmp_path):
+    """B repeats A. C adds the two messages equally in logits: the frozen share is exactly 0.5 on
+    the logit scale, and another number on the scales that are not additive."""
+    _open_source_run(tmp_path, AdditiveOpenMock())
+    s = {x: summarize([tmp_path], "reason", x, 50, 0) for x in ("logit", "prob")}
+    for setting in ("swap", "deletion", "reversed"):
+        assert s["logit"]["means"][f"{setting}.te"]["mean"] == pytest.approx(4.0)
+        assert s["logit"]["shares"][f"{setting}.frozen"]["share"] == pytest.approx(0.5)
+    assert s["prob"]["shares"]["swap.frozen"]["share"] == pytest.approx(0.678, abs=0.01)
+    # same frozen credit when B_ind confirms, although A then matters half as much
+    assert s["logit"]["means"]["indep.frozen"]["mean"] == pytest.approx(2.0)
+    assert s["logit"]["means"]["contrast.te"]["mean"] == pytest.approx(2.0)
+    assert s["logit"]["shares"]["contrast.frozen"]["share"] == pytest.approx(0.0)
+    assert s["logit"]["means"]["copy.overlap"]["mean"] == 1
+
+
+def test_analysis_and_report_with_a_missing_check(tmp_path):
+    cfg = yaml.safe_load((ROOT / "experiments/configs/p009_source.yaml").read_text())
+    cfg["n_boot"] = 50
+    _open_source_run(tmp_path / "r0", AdditiveOpenMock())
+    res = analyze(cfg, {"musique": [tmp_path / "r0"]})
+    (tmp_path / "p009_main").mkdir()
+    (tmp_path / "p009_main" / "summary.json").write_text(json.dumps(res))
+    out = report(cfg, tmp_path, "p009")["musique"]
+    assert out["verdict"] == "partly_credited" and out["missing_checks"] == ["small", "substituted"]
+    assert out["relay_vs_independent"] == "does_not_separate"
+    assert {"deletion", "scale:log", "scale:logit", "rotation:r0"} == set(out["checks"])
+
+
+def test_contrast_verdicts():
+    d, ok = {"blind": 0.2, "high": 0.8}, (0.1, 1.0)
+    for ci, te, want in [((-0.1, 0.1), ok, "does_not_separate"), ((0.85, 1.1), ok, "separates"),
+                         ((0.1, 0.5), ok, "in_between"), ((-0.9, -0.4), ok, "wrong_way"),
+                         ((-0.1, 0.1), (-0.1, 1.0), "not_testable")]:  # fmt: skip
+        assert contrast_verdict({"ci95": ci, "te_ci95": te}, d) == want
+
+
+def test_line_separators_inside_messages(tmp_path):
+    class Odd(OpenMock):
+        def generate_line(self, texts, max_new_tokens):
+            return [("a\u2028b\x85c", False)] * len(texts)
+
+    _open_source_run(tmp_path, Odd())
+    _open_source_run(tmp_path, Odd())  # resume
+    assert load_run(tmp_path, "reason")[2]["A"][0]["text"] == "a\u2028b\x85c"
+
+
+def test_designs_of_existing_results_are_unchanged():
+    """The pilots of P-007 and P-008 can only be read with these hashes."""
+    assert YESNO.sha256().startswith("152e8773f7ada7ef")
+    assert OPEN.sha256().startswith("de9f1cac999f4c17")
 
 
 def _musique(k, answer, rel="spouse"):
@@ -263,12 +343,13 @@ def test_cluster_bootstrap_resamples_whole_clusters():
     assert est[0] == 0.5 and many.std() == pytest.approx(0.05, abs=0.005)
 
 
-@pytest.mark.parametrize("name", ["p007_relay", "p008_open"])
+@pytest.mark.parametrize("name", ["p007_relay", "p007_full", "p008_open", "p009_source"])
 def test_configs(name):
     cfg = yaml.safe_load((ROOT / f"experiments/configs/{name}.yaml").read_text())
     design = DESIGNS[cfg["design"]]
     assert cfg["protocol_version"] == design.protocol_version
-    assert {"pilot", "main", *cfg["checks"]} == {r["group"] for r in cfg["runs"].values()}
+    pilot = set() if name == "p007_full" else {"pilot"}  # its pilots are in p007_relay
+    assert {"main", *pilot, *cfg["checks"]} == {r["group"] for r in cfg["runs"].values()}
     for run in cfg["runs"].values():
         run = {**cfg["defaults"], **run}
         assert run["template"] in design.templates and run["trio"] in cfg["trios"]

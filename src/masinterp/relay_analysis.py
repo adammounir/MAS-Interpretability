@@ -1,8 +1,9 @@
-"""Effects, credits and recovered shares for the relay designs (P-007, P-008).
+"""Effects, credits and recovered shares for the relay designs (P-007, P-008, P-009).
 
 Value v of a reading of C. Yes/no: log-odds signed toward A's own answer, which is fixed before C
-reads anything. Open answers: probability of the target string. The other scale (probability,
-log-probability) is the pre-registered sensitivity analysis.
+reads anything. Open answers: probability of the target string. The other scales are the
+pre-registered sensitivity analysis. Probability and log-probability saturate when C is sure of the
+target; "logit" = log p / (1 - p) does not, up to the clip.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ import numpy as np
 
 from masinterp.attribution.subsets import all_subsets, leave_one_out, shapley
 from masinterp.metrics.stats import cluster_bootstrap, interval
-from masinterp.relay import DESIGNS, Design, cell_path, final_name
+from masinterp.relay import DESIGNS, Design, cell_path, final_name, read_jsonl
 
 Cells = Mapping[str, list[dict[str, Any]]]
 Value = Callable[..., np.ndarray]
@@ -25,27 +26,30 @@ Columns = dict[str, np.ndarray]
 
 # setting: credits compared with "<setting>.te"
 CREDITS = {
-    "swap": ("frozen", "shapley"),
+    "swap": ("frozen", "shapley", "direct_given_b0"),
     "deletion": ("frozen", "shapley", "redundant", "composed_loo", "composed_shapley",
                  "pass_all_loo", "pass_all_shapley"),
     "deep": ("frozen",),
     "source": ("frozen", "shapley"),
+    "reversed": ("frozen",),
+    "accuracy": ("frozen",),
+    # relay minus independent confirmation: the part of the difference in total effect that the
+    # frozen credit sees
+    "contrast": ("frozen",),
 }  # fmt: skip
+SCALES = {"yesno": ("log", "prob"), "open": ("log", "prob", "logit")}
+P_CLIP = 1e-6
+# a question counts as misranked only if both inequalities hold by this margin
+MARGIN = {"log": 0.5, "logit": 0.5, "prob": 0.05}
 
 
 def load_run(folder: Path, channel: str) -> tuple[Design, list[dict[str, Any]], Cells]:
     cfg = json.loads((folder / "config.resolved.json").read_text())
-    items = [json.loads(x) for x in (folder / "items.jsonl").read_text().splitlines()]
+    items = read_jsonl(folder / "items.jsonl")
     design = DESIGNS[cfg["design"]]
     if design.sha256() != cfg["design_sha256"]:
         raise ValueError(f"{folder}: made by another version of the design")
-    cells = {
-        c.name: [
-            json.loads(x)
-            for x in cell_path(folder / "cells", channel, c.name).read_text().splitlines()
-        ]
-        for c in design.cells
-    }
+    cells = {c.name: read_jsonl(cell_path(folder / "cells", channel, c.name)) for c in design.cells}
     return design, items, cells
 
 
@@ -65,12 +69,18 @@ def value_function(design: Design, cells: Cells, scale: str) -> Value:
 
         def v(*reads: str) -> np.ndarray:
             x = _col(cells, final_name(*reads), "logp")
-            return x if scale == "log" else np.exp(x)
+            if scale == "log":
+                return x
+            p = np.exp(x)
+            if scale == "prob":
+                return p
+            p = np.clip(p, P_CLIP, 1 - P_CLIP)
+            return np.log(p) - np.log1p(-p)
 
     return v
 
 
-def swap_effects(v: Value, a: str, b: str, a0: str, b0: str) -> Columns:
+def swap_effects(v: Value, a: str, b: str, a0: str, b0: str, margin: float = 0.0) -> Columns:
     """A -> A0. TE re-runs B; the frozen credit keeps it. TE = frozen + relayed effect given A0."""
     full, frozen, fresh, none = v(a, b), v(a0, b), v(a, b0), v(a0, b0)
     te, direct, te_relay = full - none, full - frozen, full - fresh
@@ -84,7 +94,7 @@ def swap_effects(v: Value, a: str, b: str, a0: str, b0: str) -> Columns:
         "direct_given_b0": fresh - none,
         "interaction": full - frozen - fresh + none,
         # the frozen credits rank the relay first although the source matters more
-        "misranked": (direct < te_relay) & (te > te_relay),
+        "misranked": (te_relay - direct > margin) & (te - te_relay > margin),
         "opposite": direct * (te - direct) < 0,
         "abs_error": np.abs(te - direct),
         "abs_te": np.abs(te),
@@ -126,6 +136,12 @@ def _norm(s: str) -> str:
     return " ".join(s.split())
 
 
+def overlap(text: str, source: str) -> float:
+    """Share of the words of `text` that are also in `source` (1 = nothing new)."""
+    words = _norm(text).split()
+    return float(np.mean([w in set(_norm(source).split()) for w in words])) if words else 1.0
+
+
 def contains(text: str, answers: Sequence[str]) -> bool:
     t = f" {_norm(text)} "
     return any(_norm(a) and f" {_norm(a)} " in t for a in answers)
@@ -134,16 +150,23 @@ def contains(text: str, answers: Sequence[str]) -> bool:
 def effects(design: Design, items: Sequence[dict], cells: Cells, scale: str) -> Columns:
     v = value_function(design, cells, scale)
     parts = {
-        "swap": swap_effects(v, "A", "B", "A0", "B0"),
+        "swap": swap_effects(v, "A", "B", "A0", "B0", MARGIN[scale]),
         "deletion": deletion_effects(v, relay_share(cells)),
     }
     out: Columns = {}
+    names = {c.name for c in design.cells}
+    if "B_ind" in names:
+        ind = v("A", "B_ind") - v("A0", "B_ind")  # also the total effect: B_ind never read A
+        parts["indep"] = {"frozen": ind}
+        parts["contrast"] = {k: parts["swap"][k] - ind for k in ("te", "frozen")}
+    if final_name("B", "A") in names:
+        full = v("B", "A")
+        parts["reversed"] = {"te": full - v("B0", "A0"), "frozen": full - v("B", "A0")}
     if design.mode == "yesno":
         parts["deep"] = {
             "te": v("A", "B", "D") - v("A0", "B0", "D0"),
             "frozen": v("A", "B", "D") - v("A0", "B", "D"),
         }
-        parts["indep"] = {"frozen": v("A", "B_ind") - v("A0", "B_ind")}  # = TE: B never read A
         stance = {k: _col(cells, k, "logodds") > 0 for k in ("A", "A0", "B", "B0", "B_ind")}
         yes = {r: _col(cells, final_name(*r), "logodds") > 0
                for r in (("A", "B"), ("A0", "B"), ("A0", "B0"))}  # fmt: skip
@@ -154,7 +177,8 @@ def effects(design: Design, items: Sequence[dict], cells: Cells, scale: str) -> 
         out["is.b_same_as_ind"] = stance["B"] == stance["B_ind"]
         out["is.a_correct"] = stance["A"] == np.array([it["gold"] for it in items])
     else:
-        parts["source"] = swap_effects(v, "S", "Bs", "A0", "Bs0")
+        if "S" in names:
+            parts["source"] = swap_effects(v, "S", "Bs", "A0", "Bs0", MARGIN[scale])
         ok = {
             n: np.array([contains(r["text"], [it["target"], *it["aliases"]])
                          for r, it in zip(cells[n], items, strict=True)])
@@ -162,6 +186,13 @@ def effects(design: Design, items: Sequence[dict], cells: Cells, scale: str) -> 
         }  # fmt: skip
         for n, x in ok.items():
             out[f"correct.{n}"] = x
+        right = {
+            r: ok[final_name(*r)].astype(float) for r in (("A", "B"), ("A0", "B"), ("A0", "B0"))
+        }
+        parts["accuracy"] = {
+            "te": right["A", "B"] - right["A0", "B0"],
+            "frozen": right["A", "B"] - right["A0", "B"],
+        }
         # lexical provenance: credit the first message that contains the answer
         out["lexical.first_is_source"] = ok["A"]
         out["lexical.first_is_relay"] = ~ok["A"] & ok["B"]
@@ -171,6 +202,9 @@ def effects(design: Design, items: Sequence[dict], cells: Cells, scale: str) -> 
                 _norm(x["text"]) == _norm(y["text"])
                 for x, y in zip(cells["A"], cells["B"], strict=True)
             ]
+        )
+        out["copy.overlap"] = np.array(
+            [overlap(y["text"], x["text"]) for x, y in zip(cells["A"], cells["B"], strict=True)]
         )
         for n in ("A", "B"):
             out[f"truncated.{n}"] = _col(cells, n, "truncated")
@@ -186,8 +220,10 @@ def summarize(
     n_boot: int,
     seed: int,
     keep: Callable[[Columns], np.ndarray] | None = None,
+    first: int | None = None,
 ) -> dict[str, Any]:
-    """One dataset, all model rotations. `keep` selects a stratum of (question, rotation) rows."""
+    """One dataset, all model rotations. `keep` selects a stratum of (question, rotation) rows,
+    `first` the first questions (the ones of the checks that run on fewer questions)."""
     names: list[str] = []
     blocks, clusters, qids = [], [], None
     for folder in folders:
@@ -198,6 +234,8 @@ def summarize(
         qids = ids
         eff = effects(design, items, cells, scale)
         mask = np.ones(len(items), bool) if keep is None else keep(eff).astype(bool)
+        if first is not None:
+            mask &= np.arange(len(items)) < first
         names = list(eff)
         blocks.append(np.column_stack([eff[k] for k in names])[mask])
         clusters += [it["cluster"] for it, m in zip(items, mask, strict=True) if m]
@@ -214,9 +252,13 @@ def summarize(
         for c in credits:
             i = col[f"{setting}.{c}"]
             with np.errstate(divide="ignore", invalid="ignore"):
+                ratio = draws[:, i] / draws[:, te]
                 shares[f"{setting}.{c}"] = {
                     "share": float(est[i] / est[te]),
-                    "ci95": interval(draws[:, i] / draws[:, te]),
+                    "ci95": interval(ratio),
+                    "se": float(np.std(ratio)),
+                    "te": float(est[te]),
+                    "te_ci95": interval(draws[:, te]),
                 }
     return {
         "rows": len(x),

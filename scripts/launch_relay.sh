@@ -1,5 +1,5 @@
 #!/bin/bash
-# Submits the jobs of P-007 or P-008 from the repository root on the cluster.
+# Submits the jobs of P-007, P-008 or P-009 from the repository root on the cluster.
 #   bash scripts/launch_relay.sh <config> pilot   pilot runs, then the gate
 #   bash scripts/launch_relay.sh <config> full    everything else; refused unless the gate has passed
 # DRY_RUN=1 prints the commands only. NIGHT: sbatch options of the GPU partition.
@@ -57,7 +57,8 @@ elif [ "$STEP" = full ]; then
         submit "${P}_analyze_$g" 00:30:00 "afterok:$(join "${IDS[@]}")" analyze --group "$g"
         ALL+=("$ID")
     done
-    submit "${P}_report" 00:10:00 "afterok:$(join "${ALL[@]}")" analyze --report
+    # a check that fails must not cancel the report: it lists the missing ones
+    submit "${P}_report" 00:10:00 "afterany:$(join "${ALL[@]}")" analyze --report
 else
     echo "unknown step $STEP" >&2
     exit 2
