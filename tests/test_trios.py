@@ -16,6 +16,7 @@ from masinterp.debate import (
     OPEN_DEBATE,
     READINGS,
     YESNO_DEBATE,
+    YESNO_JUDGE,
     build_turn,
     debate_columns,
     run_debate,
@@ -74,9 +75,9 @@ def write(folder, design, items):
     (folder / "DONE").write_text("")
 
 
-def debate(folder, weights, items=ITEMS):
-    write(folder, YESNO_DEBATE, items)
-    run_debate(YESNO_DEBATE, items, ["a", "b", "c"], lambda m: Mock(weights), folder / "cells", 8,
+def debate(folder, weights, items=ITEMS, design=YESNO_DEBATE):
+    write(folder, design, items)
+    run_debate(design, items, ["a", "b", "c"], lambda m: Mock(weights), folder / "cells", 8,
                log=lambda _: None)  # fmt: skip
     return debate_columns(folder, "log")[1]
 
@@ -114,6 +115,23 @@ def test_debate_reads_what_the_world_allows():
                       YESNO_DEBATE.template)[-1]["content"]  # fmt: skip
     assert "- Round 1, agent 1: Yes. X.\n- Round 1, you: No. Y." in text and "Evidence:" in text
     assert "{" not in "".join(u + a for u, a in OPEN_DEBATE.template.shots)
+
+
+def test_silent_judge(tmp_path):
+    by = {t.name: t for t in YESNO_JUDGE.turns}
+    assert not any(t.agent == 3 for t in by.values() if t.round < 2)
+    assert by["relay.frozen"].reads == ("r0.1", "r0.2", "r1.1@none", "r1.2@a")
+    assert by["r1.2@no_a.b"].reads == ("r0.2+",) and by["r1.2@no_a.b"].doc
+    assert by["second.rerun_del"].reads == ("r0.2+", "r1.2@no_a.b")
+    e = debate(tmp_path / "r", {1: 1.0, 2: 1.0, 3: 0.0}, design=YESNO_JUDGE)
+    yes = np.array([it.gold for it in ITEMS])
+    assert (e["relay.swap.te"][yes] == 24).all() and (e["relay.swap.frozen"][yes] == 16).all()
+    assert (e["second.swap.te"][yes] == 8).all()
+
+
+def test_debate_designs_of_submitted_runs_are_unchanged():
+    assert YESNO_DEBATE.sha256().startswith("90461bee55e06e01")
+    assert OPEN_DEBATE.sha256().startswith("c68c3dd32226bd0b")
 
 
 def test_debate_resumes_and_loads_one_model_per_block(tmp_path):
@@ -199,14 +217,14 @@ def test_across_uses_the_trio_as_unit():
 # ---------------------------------------------------------------- families and configs
 
 
-@pytest.mark.parametrize("name", ["p011_y", "p011_o", "p012_y", "p012_o"])
+@pytest.mark.parametrize("name", ["p011_y", "p011_o", "p012_y", "p012_o", "p013_y", "p013_o"])
 def test_configs(name, tmp_path):
     cfg = yaml.safe_load((ROOT / f"experiments/configs/{name}.yaml").read_text())
     design = (DESIGNS | DEBATES)[cfg["design"]]
     assert cfg["protocol_version"] == design.protocol_version
     runs = {k: {**cfg["defaults"], **r} for k, r in cfg["runs"].items()}
     assert all((r["group"] == "pilot") == (r["question_set"] == "pilot") for r in runs.values())
-    if name.startswith("p012"):
+    if name.startswith(("p012", "p013")):
         run = next(r for r in runs.values() if r["perm"] == 1)
         m = cfg["trios"]["main_open"]
         assert choose_models(cfg, run, tmp_path) == [m[1], m[2], m[0]]

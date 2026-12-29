@@ -321,3 +321,10 @@ Two internal reviews of the method and statistics, one from the point of view of
 - **Cost.** About 9 GPU-h.
 - **Hardware.** P-011 and P-012 may run on RTX 5080 or RTX 3080 nodes (recorded per run), because all their measures are new; P-010 stays on RTX 5080. A first submission (jobs 230848 to 230966) was cancelled: some nodes have a GTX 1080 Ti that torch does not support, and the pilots stopped while loading the first model, before any measure.
 - **Order.** P-011 and P-012 are submitted together, without waiting for P-010, so none of them can be adapted to the results of another.
+
+### P-013 - The debate read by a silent judge (written 2026-12-29, before any of its runs; P-012 is submitted and unchanged)
+- **Reason.** A code test of P-012 on 24 pilot questions of StrategyQA and MuSiQue (jobs 231095, 231096, RTX 2080 Ti, kept apart from the results) gave a total effect of A close to zero in the relay arm: 0.12 [-0.59, 1.00] log-odds and 0.016 [-0.10, 0.13] probability. The messages show C, and often A itself, staying with the opening answers of the others. No frozen credit, R or Q was computed. A source without effect leaves nothing to attribute, so the gate of P-012 may stop it. P-012 is not changed and its gate decides; a stop is reported as a result.
+- **Change.** Only A and B speak in the two rounds, still reading each other and themselves. C, a judge, says nothing before its answer and reads the whole debate. Prompts, models, questions, intervention, arms, gate, rules, analysis and limits are those of P-012. `experiments/configs/p013_{y,o}.yaml`.
+- **Reading.** Same primary (Q under swap) and key secondary (R). Written as "a two-agent debate read by a judge", never as "debates in general". If P-012 passes its gates, both are reported side by side.
+- **Status.** Designed after seeing the total effect of the code test above, not after any credit.
+- **Cost.** About 6 GPU-h.

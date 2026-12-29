@@ -19,7 +19,7 @@ import hashlib
 import json
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -82,23 +82,24 @@ def said(agent: int, world: str) -> tuple[str, str]:
     return opening(agent, world), f"r1.{agent}@{world}"
 
 
-def turns() -> tuple[Turn, ...]:
-    """In running order: by round, then by agent (one model is loaded at a time)."""
+def turns(speakers: tuple[int, ...] = (A, B, C)) -> tuple[Turn, ...]:
+    """In running order: by round, then by agent (one model is loaded at a time). `speakers`: who
+    talks in rounds 0 and 1. Without C (P-013), C is a judge who only reads and answers."""
     out: dict[str, Turn] = {}
-    for agent in (A, B, C):
+    for agent in speakers:
         for world, (docs, present) in WORLDS.items():
             if agent in present:
                 name = opening(agent, world)
                 out[name] = Turn(name, agent, 0, (), agent in docs)
-    for agent in (A, B, C):
+    for agent in speakers:
         for world, (docs, present) in WORLDS.items():
             if agent in present:
                 name = f"r1.{agent}@{world}"
-                reads = tuple(opening(k, world) for k in present)
+                reads = tuple(opening(k, world) for k in present if k in speakers)
                 out[name] = Turn(name, agent, 1, reads, agent in docs)
     for name, (world_a, world) in READINGS.items():
         by = [said(A, world_a)] if world_a else []
-        by += [said(B, world), said(C, world)]
+        by += [said(k, world) for k in speakers if k != A]
         reads = tuple(m[r] for r in (0, 1) for m in by)
         out[name] = Turn(name, C, 2, reads)
     return tuple(out.values())
@@ -143,7 +144,10 @@ OPEN_DEBATE = Debate(
     ),
     turns(),
 )  # fmt: skip
-DEBATES = {d.name: d for d in (YESNO_DEBATE, OPEN_DEBATE)}
+# P-013: A and B debate, C is a silent judge. Same prompts.
+YESNO_JUDGE = replace(YESNO_DEBATE, name="yesno_judge", turns=turns((A, B)))
+OPEN_JUDGE = replace(OPEN_DEBATE, name="open_judge", turns=turns((A, B)))
+DEBATES = {d.name: d for d in (YESNO_DEBATE, OPEN_DEBATE, YESNO_JUDGE, OPEN_JUDGE)}
 
 
 def build_turn(
