@@ -225,3 +225,42 @@ Format: `D-xxx - decision. Rationale.`
 
 ### Asked by the reviews, not in P-007 / P-008 / P-009
 From the saved messages, C only, later: attention or gradient credit; the relay shown first in P-007; A repeated under B's name (what does pure repetition give?). Needs new runs: sentence-level ContextCite (needs D-001 or a finer unit); an LLM judge asked for the source; several sampled messages per cell; the same test inside a real multi-round debate; more than three model families. Attention or gradient credit and a multi-round debate are the most likely requests of an outside reviewer.
+
+### P-007 and P-009 - Results (read 2026-12-28 and 2026-12-29, rules unchanged)
+All 100 jobs ended; one was preempted and resumed. Every run is complete. 95% intervals, `main_open`, 3 rotations.
+
+| | StrategyQA | BoolQ | MuSiQue | HotpotQA |
+|---|---|---|---|---|
+| Experiment, scale | P-007, log-odds | P-007, log-odds | P-009, probability | P-009, probability |
+| TE | 1.75 [1.56, 1.94] | 3.76 [3.57, 3.95] | 0.414 [0.392, 0.436] | 0.374 [0.353, 0.395] |
+| **R (primary)** | 0.542 [0.505, 0.580] | 0.598 [0.582, 0.615] | 0.330 [0.310, 0.350] | 0.394 [0.373, 0.415] |
+| **Verdict** | partly credited | partly credited | under-credited | under-credited |
+| Q (key secondary) | -0.057 [-0.165, 0.033] | 0.034 [-0.002, 0.068] | -0.072 [-0.108, -0.039] | -0.007 [-0.038, 0.023] |
+| Q verdict | does not separate | does not separate | does not separate | does not separate |
+| dTE | 0.76 [0.64, 0.87] | 1.56 [1.45, 1.68] | 0.259 [0.242, 0.276] | 0.225 [0.210, 0.240] |
+| R per rotation | 0.470, 0.379, 0.671 | 0.648, 0.490, 0.648 | 0.155, 0.387, 0.472 | 0.185, 0.513, 0.497 |
+| R, deletion | 0.054 [0.007, 0.098] | 0.143 [0.128, 0.157] | 0.012 | 0.021 |
+| R, `small_open` | 0.681 | 0.709 | 0.269 | 0.309 |
+| Robust | no | no | yes | no (rotation 1: 0.513) |
+
+- **H1 as formulated.** Not supported on yes/no questions (P-007); supported on open answers (P-009, same verdict on both datasets). The two experiments differ in datasets, target, scale and prompts, so the difference is not attributed to the answer format.
+- **Other checks.** P-007: probability scale 0.607 / 0.607; `own` 0.802 / 0.671; 8-bit 0.496 / 0.572; same model 0.531 / 0.543; mixed minus same 0.040 [-0.050, 0.130] / 0.029 [-0.027, 0.085], so nothing is claimed as specific to different agents. P-009: logit 0.240 / 0.278 and log 0.070 / 0.084 (same side, no scale dependence); `substituted` 0.478 [0.433, 0.523], inconclusive.
+- **Between datasets.** R differs: StrategyQA - BoolQ -0.056 [-0.097, -0.015]; MuSiQue - HotpotQA -0.065 [-0.094, -0.036].
+- **Exploratory.** Two relays (P-007): 0.371 / 0.407. Relay shown first (P-009): 0.464 / 0.452. `direct_given_b0` / TE 0.550 / 0.565 (P-009) and 0.588 (BoolQ): A is sufficient but redundant, so "the effect goes mainly through B" is not written. Misranked 6.9% / 8.4% / 11.0% / 10.2%. `composed_loo` 0.011 / 0.042 (P-009): it does not recover the effect.
+
+### Critical review of 2026-12-29 (after the results; no verdict changes)
+Two internal reviews of the method and statistics, one from the point of view of a conference, one of the plan that follows. No bug that changes a number was found. Corrections to how the results are written:
+- **Identity behind Q.** `B_ind` never reads A, so in that arm the total effect equals the frozen credit. Hence dTE - dF is the effect relayed by B, and Q = dF / (dF + relayed effect). "The total effect differs" only says that B transmits. The empirical finding is that dF is near 0 although B and `B_ind` write from different inputs.
+- **Second reader.** `B_ind` reads the same document as A. It is called "a second reader of the same document", not independent evidence.
+- **Scope of Q.** Measured under swap only. Under deletion it needs C reading `B_ind` alone, which is not a cell. MuSiQue has a small, detectable difference in the wrong direction (about -12% credit): "small", never "no difference".
+- **Models.** The intervals are over questions. They cover these three role assignments of one trio, not LLM agents in general.
+- **Status.** Q is a pre-registered secondary contrast and is presented as such.
+
+### Step 0 - Is the relay visible in the text while the credit misses it? (written 2026-12-29, before the calculation; post hoc)
+- **Reason.** Known when writing: the tables above (means over questions). Not known: Q per rotation, any per-question comparison, how much B and `B_ind` differ. An equal mean credit could hide opposite rotations or questions, and Q near 0 is trivial if both arms have the same text.
+- **Data.** Stored cells of the main runs and of every check. No model call. `scripts/analyze_relay_posthoc.py`.
+- **Per-question signal.** Same question, two arms: B (read A) and `B_ind`. Win = probability that a signal is larger in the relay arm, ties count 0.5. Signals: share of the words of the message that are also in A; frozen swap credit of A.
+- **Reading, fixed now.** *Credit separates* if the interval of its win is entirely above 0.6 or below 0.4, on all pairs or on the pairs whose texts differ. If both credit intervals are inside (0.4, 0.6): *available but ignored* if the interval of the overlap win is above 0.6, *not visible with word overlap* if it is inside (0.4, 0.6). *Unclear* otherwise. The 0.1 margin is a convention.
+- **Q in each rotation.** Rule of the amendment of P-007, per rotation and without each rotation. The central claim is written for "each role assignment" only if all three rotations *do not separate*; otherwise the exceptions are named. If a rotation's estimate is outside [-0.2, 0.2], the claim is narrowed before any new GPU run.
+- **Described, no rule.** Correctness, length, truncation and similarity of B and `B_ind`; Q on pairs whose texts mostly differ; Q on the other scales and in the checks; deletion estimates `composed_shapley`, `pass_all_shapley` and their errors.
+- **In `same`** (one model in every role) A and `B_ind` get the same prompt, so `B_ind` copies A by construction: its overlap win is not interpretable.

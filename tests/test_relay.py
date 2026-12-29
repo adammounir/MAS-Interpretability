@@ -32,8 +32,10 @@ from masinterp.relay_analysis import (
     summarize,
     swap_effects,
 )
+from masinterp.relay_posthoc import paired_win, visibility
 from masinterp.tasks import _hotpot_records, _musique_records, open_items
 from scripts.analyze_relay import analyze, contrast_verdict, report
+from scripts.analyze_relay_posthoc import analyze as analyze_posthoc
 
 ROOT = Path(__file__).resolve().parents[1]
 ITEMS = [
@@ -256,6 +258,37 @@ def test_analysis_and_report_with_a_missing_check(tmp_path):
     assert out["verdict"] == "partly_credited" and out["missing_checks"] == ["small", "substituted"]
     assert out["relay_vs_independent"] == "does_not_separate"
     assert {"deletion", "scale:log", "scale:logit", "rotation:r0"} == set(out["checks"])
+
+
+def test_posthoc_step0(tmp_path):
+    """B and B_ind write the same text here, so no signal can tell the two arms apart."""
+    cfg = yaml.safe_load((ROOT / "experiments/configs/p009_source.yaml").read_text())
+    cfg["n_boot"] = 50
+    _open_source_run(tmp_path / "r0", AdditiveOpenMock())
+    _open_source_run(tmp_path / "r1", AdditiveOpenMock())
+    res = analyze_posthoc(cfg, {"musique": [tmp_path / "r0", tmp_path / "r1"]})["musique"]
+    assert set(res["prob"]) == {"pooled", "only:r0", "only:r1", "without:r0", "without:r1"}
+    s = res["logit"]["pooled"]["strata"]["all"]
+    assert s["shares"]["contrast.frozen"]["share"] == pytest.approx(0.0)
+    assert s["means"]["relayed"]["mean"] == pytest.approx(2.0)
+    assert s["means"]["win.credit"]["mean"] == s["means"]["win.overlap"]["mean"] == 0.5
+    assert s["means"]["match.same_text"]["mean"] == s["means"]["match.correct.B_ind"]["mean"] == 1
+    assert s["q_verdict"] == "does_not_separate"
+    assert res["prob"]["pooled"]["visibility"] == "too_few_pairs"  # no pair of different texts
+
+
+def test_visibility_rule():
+    x = paired_win(np.array([1.0, 0.0, 2.0]), np.array([0.0, 0.0, 3.0]))
+    assert x.tolist() == [1.0, 0.5, 0.0]
+
+    def s(seen, credit):
+        return {"means": {"win.overlap": {"ci95": seen}, "win.credit": {"ci95": credit}}}
+
+    high, mid = (0.7, 0.8), (0.45, 0.55)
+    assert visibility(s(high, mid), s(high, mid)) == "available_but_ignored"
+    assert visibility(s(mid, mid), s(mid, mid)) == "not_visible_with_word_overlap"
+    assert visibility(s(high, mid), s(high, high)) == "credit_separates"
+    assert visibility(s(high, mid), s(high, (0.5, 0.65))) == "unclear"
 
 
 def test_contrast_verdicts():

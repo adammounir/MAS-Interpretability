@@ -2,6 +2,7 @@
 # One P-007 / P-008 step as a SLURM job, from the repository root:
 #   sbatch [options] scripts/run_relay.sbatch <config> run <run name> [more run names]
 #   sbatch [options] scripts/run_relay.sbatch <config> analyze <arguments of analyze_relay.py>
+#   sbatch [options] scripts/run_relay.sbatch <config> posthoc
 # Paths come from .env (MASINTERP_VENV, HF_HOME), as in run_notebook.sbatch. Finished cells are kept, so
 # submitting again resumes. No token is needed: everything is read offline.
 #SBATCH --nodes=1
@@ -24,6 +25,8 @@ RESULTS="${RESULTS_DIR:-$PWD/results}/$(basename "$CONFIG" | cut -d_ -f1)"
 echo "job ${SLURM_JOB_ID:-local} on $(hostname), $(date -Is), git $(git rev-parse HEAD), $CONFIG $MODE $*"
 if [ "$MODE" = analyze ]; then
     python scripts/analyze_relay.py --config "$CONFIG" --results "$RESULTS" "$@"
+elif [ "$MODE" = posthoc ]; then
+    python -m scripts.analyze_relay_posthoc --config "$CONFIG" --results "$RESULTS"
 else
     nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
     for RUN in "$@"; do
