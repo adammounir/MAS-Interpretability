@@ -14,6 +14,23 @@ Format: `D-xxx - decision. Rationale.`
 - **D-008** - Graph effects are measured against the no-exchange schedule on the same questions (paired bootstrap, 95% intervals), because the prompt of later rounds differs from the round-0 prompt.
 - **D-009** - Prompts contain four answered examples (2 Yes, 2 No, no explanation). An optional per-model bias offset, estimated without labels on the round-0 format, can be applied; it is off by default and reported when used.
 - **D-010** - On the GPU cluster, models are downloaded once into a persistent Hugging Face cache and jobs run offline.
+- **D-011** - `N_ROUNDS = 3` means rounds 0, 1 and 2, i.e. T = 2 exchanges; the decision uses the round-2 answers. Answers Q-002 for the number of rounds (memory stays `prev` by default).
+- **D-012** - P(Yes) and the log-odds `log P(YES) - log P(NO)` are always stored before any offset; the answer is Yes iff `log-odds - b_i > 0` (strict). The support `v` and the tie rule use the raw P(Yes). The median offset is always computed on disjoint questions as a diagnostic in the bias report, and applied only when `CALIBRATION` asks for it (default `none`, D-009). Follows method.md §3 and §5.3.
+- **D-013** - Positions are rotated: chain with each agent at the head, star and broadcast with each agent as hub (3 variants each). Effects are reported per variant and as the mean over the rotations (per-question mean, then paired bootstrap). The full set has 13 schedules: no exchange, complete, ring, chain x3, star x3, broadcast x3, chain (head 1) then complete. Separates the effect of a position from the identity of the model in it.
+- **D-014** - StrategyQA comes from one fixed source, `ChilleD/StrategyQA`, split `train` (largest labelled split, 1603 questions), read from the local cache with no fallback. Evaluation and calibration questions come from one seeded permutation (evaluation = first N, calibration = next questions with a different text); source, split, snapshot and question ids are stored in `config.json`. The prompt and its four examples are written by hand and not tuned on any dataset question. Same rule for BoolQ (`google/boolq`, split `train`).
+- **D-015** - Answers with a low Yes/No mass are never excluded; the share of answers with mass < 0.5 is reported per model and round.
+- **D-016** - `protocol_version = 1` is the input builder of the prototype notebook (system prompt, four answered examples, round-t template with `Agent j (round r): answer`), unchanged. Agents are named Agent 1..3 in prompts, never by their model.
+- **D-017** - Until the defense (10 December), phase-1 runs use the notebook `notebooks/debate_phase1_cluster.ipynb` run with papermill; the package (M1) comes after. The notebook keeps one model on the accelerator at a time (loop round -> model -> every schedule and question, round 0 shared), so one 24 GB GPU is enough for a 7-9B model in bf16; it stops if a model is offloaded to CPU or disk, saves each step (round, model) and resumes from saved steps.
+- **D-018** - BoolQ comes from `google/boolq`, split `validation` (3270 questions, the standard evaluation split), read from the local cache with no fallback; supersedes the BoolQ part of D-014. Evaluation and calibration questions come from one seeded permutation of this split, as for StrategyQA.
+- **D-019** - On the DCE cluster, phase-1 runs load the three `main_open` models in 4-bit NF4 (bitsandbytes, no double quantization, compute in bf16), with the same settings for every agent (`LOAD_IN_4BIT=True`), and run on the `sh` nodes (RTX 3080, 10 GB, partition `gpu_prod_long`). The largest GPU of the cluster has 16 GB (RTX 5080) and a node has 30 GB of RAM: Granite-3.1-8B does not fit in bf16 (15.2 GiB of weights) and the three models cannot be kept in CPU RAM (~44 GB). Answers Q-001 for this cluster and supersedes, for it, the "one 24 GB GPU, bf16" part of D-017. The quantization is stored in `run_meta.json`, the run name (`_4bit`) and `summary.md`, and is reported with every result. Phase 2 (activations, interventions) needs unquantized weights and will need another solution. Phase 1 will be run again in bf16 on the same models as soon as a GPU of 24 GB or more is available, so that phase 1 corresponds to the models studied in phase 2.
+- **D-020** - `protocol_version = 2` adds an evidence text to the input builder Φ (`docs/method.md` §4.2): the BoolQ paragraph, or the StrategyQA `facts` column of `ChilleD/StrategyQA`, shown as `Passage: ...` or `Facts: ...` on the line before the question, where v1 shows the BoolQ paragraph. The parameter `EVIDENCE` sets who sees it: `none` (nobody), `all` (every agent: the shared context c) or `private` (one agent per question, the holder: its private information π_i, at every round). In `private` mode the other agents get the prompt without evidence, and no agent is told that another one holds information. Holders are balanced over the agents: a permutation of `0, 1, 2, 0, 1, 2, ...` with the seed `derive_seed(SEED, "holder", DATASET)`, stored in `config.json`. With no evidence, and for the BoolQ paragraph (`USE_PASSAGE`, kept), the v2 prompts are byte-identical to v1 (checked on the prompt hashes of a mock run). In `private` mode the questions of the median offset are shown without evidence, and `CALIBRATION=median` is refused. Gives a first task with private information (Q-005) on the datasets already in use.
+- **D-021** - Protocol v3 candidates (2026-12-07). The W1 diagnosis (`results/analysis/drift/`, checked by an independent review) shows that under no exchange Qwen and Granite reverse their own previous answer when it is shown as "Yes" (round-1 log-odds shift −3.4 and −4.1 in a natural experiment), so both arms of every graph contrast drift toward "No". Four variants of the round ≥ 1 user message are defined in the notebook (`PROMPT_VARIANT`); round 0 is byte for byte that of v2: `v3a` drops "(you do not see the answers of the other agents)" and ends with "Answer with Yes or No." instead of "Taking these answers into account, what is your answer?"; `v3b` lists the agent's own previous answer among the others as `Agent k (you, round r)`; `v3c` is `v3a` plus four answered round ≥ 1 examples (the four round-0 questions, shown answers right for two and wrong for two); `v3d` is `v3b` plus the same examples. One variant is chosen on held-out pilot questions only, by the rule written in `scripts/select_prompt_variant.py` (eligibility against v2: identical round-0 prompts, Yes/No mass, peer sensitivity G ≥ 0.5·G(v2), smaller drift; then smallest drift M1 within 0.02, smallest standardised log-odds drift M2, then least anti-persistence, then fewest changes). If no variant is eligible, v2 stays. Any non-v2 variant has `protocol_version = 3`. The project owner approved this protocol change on behalf of the team; `docs/method.md` is unchanged (§4.2 leaves the wording of Φ to the protocol).
+- **D-022** - Phase-1 completion settings (2026-12-07; supersedes the calibration-split parts of D-014/D-018). (1) Pilot and median-offset questions come from held-out splits with no text overlap with the evaluation split (`QUESTION_SET=pilot`, `CALIB_SOURCE=heldout`): StrategyQA `test` (686 usable labelled questions) and BoolQ `train`; one seeded permutation, pilot questions from its start, offset questions from its end. (2) `AGENT_PERM` rotates the models over the positions (Agent k gets model (k + perm) mod 3); with a deterministic readout these permutations, whole datasets and the holder draws replace random seeds as the sources of variation. (3) `SCHEDULE_SET=extended` adds `complete_then_none`, `none_then_complete` and `complete_last_only` (needs 5 rounds). (4) `N_ROUNDS=5` with `DECISION_ROUND=2`: with memory `prev` and a deterministic readout, rounds 0..2 of a 5-round debate are exactly the 3-round debate (checked on mock runs: identical prompts and log-odds), so the decision at round 2 is the a^T of method.md §5.1 with T = 2 and rounds 3..4 are reported as exploratory. (5) Graph effects get a paired sign-flip p-value (10000 draws) and Holm correction per family; following and influence get bootstrap intervals over questions. (6) Jobs copy the run's model snapshots to the node's local disk (`scripts/stage_hf_cache.py`), same files, no change to results. (7) `BATCH_MODE` stays `padded` (as in P-001..P-005) until the batch-vs-alone diagnosis (E0) is finished; the notebook's E0 check is reported per run.
+- **D-023** - Protocol v4 and the relay design (2026-12-26, code in `src/masinterp/relay.py`; revised the same day after five internal reviews, before any run). (1) Agents speak once, in order (A, B, optionally D, then the final agent C), and C reads **every** earlier message. It is a sequential pipeline, not a debate, and the paper must say so. Reason: with memory `prev` and answer-only messages, DE is 0 or equal to TE for every unit by construction, and the relay only transmits when its answer flips (2-5% of the questions in the P-006 runs). (2) A message is "Yes./No. + one-sentence reason"; the stance comes from the logits (D-005), then the reason is generated greedily (48 tokens at most, cut at the line break, truncation recorded). In the `answer` channel only the word is shown; A's stance is the same in both channels, B and D decide again from what they read. (3) Main intervention: **swap**, A is replaced by the same agent without its document (A0). Unlike deletion, it keeps the number and format of the messages and removes only the document. Deletion (§7.2) is run too. (4) The explained quantity is C's log-odds signed toward A's stance, fixed before C reads anything; §5.2 is unchanged and applies to the rounds-based debate. (5) First package modules (M1): `tasks`, `llm/hf`, `attribution/subsets`, `metrics/stats`. The team still has to review D-023 to D-025.
+- **D-024** - Protocol v5, open short answers (2026-12-26). (1) Messages are free text ("say what you know, then your best answer", 80 tokens at most); C answers in a few words. (2) The target is a fixed string: the dataset's answer, or the substituted one. Value: P(target + end of turn | C's input), summed over tokens; the log scale is the sensitivity analysis, because differences between near-impossible strings can dominate it. (3) MuSiQue 2-hop (`dgslibisey/MuSiQue`, train file, for its size: nothing is trained) and HotpotQA bridge questions (`hotpotqa/hotpot_qa`, distractor validation). Text rules only, no model output: answer of at most 6 words, present in the second document, absent from the question and the first document; for MuSiQue the second document names the bridge entity; one question per second document. (4) B's document comes with 3 distractors that do not contain the answer. (5) `substituted`: the answer is replaced in the documents by the answer of another question with the same final relation, so no model can know it.
+- **D-025** - Claim and wording after the novelty review (2026-12-26). Tokengeist (arXiv:2607.22610) already shows, in single-agent transcripts and against annotated provenance, that flat attribution stops at the restating turn ("provenance collapse") and that recursion recovers the source. H1 is therefore not claimed as a new phenomenon. What we measure: how much of a source's **re-run causal effect** is lost by frozen single-model credit between different LLM agents when the final agent also reads the source, when it is lost, whether it changes which agent is ranked first, and whether composed estimates recover it. For leave-one-out the share is DE/TE by definition: a low share means "answers another question than provenance", not "the method fails". "Relay under-crediting" is preferred to "laundering", which other papers now use for other things. `docs/method.md` keeps H1 as it is until the team agrees on a new wording.
+- **D-026** - Second round of internal reviews (2026-12-27, after the pilots, before any full run and with R unseen). (1) New design `open_source` (P-009): the cells of P-007 on open answers, same prompts, so protocol v5 is unchanged; the relay is also shown before the source (order check). (2) New scale for open answers, logit P(target): P and log P saturate when C is sure, which moves R without any change in the mechanism. (3) `misranked` now needs a margin (0.5 in log-odds or logits, 0.05 in probability): without one, noise alone gave 32% in a simulation. (4) The report also gives each check's TE, verdict and difference from the main share, and lists the checks without results instead of failing. (5) Cells are read back line by line on `\n` only (a message may contain other line separators).
+- **D-027** - Protocol v6 and new model families (2026-12-29). (1) `src/masinterp/debate.py`: three agents who all read every earlier message, their own shown as "you", for two rounds, then the answer of C. The shots, questions and requests are those of v4 / v5; the system sentence, the header and the message lines are new. (2) `ChatFormat` in `llm/hf.py`: the end of a turn, the characters before an answer and the tokens of an answer are read from each model's own chat template instead of assumed. Needed for GLM-4 (a line break comes first, the turn ends with `<|user|>`), Yi-1.5 (declared stop token is not the one of its template) and the sentencepiece models. For the models used until now it must give the same token ids, which is checked before the launch. (3) New families are downloaded to the node's local disk and only their 4-bit copy is kept; the copy must give the same scores as the model it was made from. (4) `yesno_trio` / `open_trio`: a subset of the cells of P-007 / P-009, same prompts, same protocol versions.
 
 ## Open technical questions
 - **Q-001** Models that fit the cluster's GPUs: 7-9B in 4-bit vs 3-4B in bf16 (see `docs/compute.md`).
@@ -25,3 +42,324 @@ Format: `D-xxx - decision. Rationale.`
 
 ## Pre-registrations
 (before each large run: hypothesis, metric, threshold, sample size, analysis)
+
+### P-001 - Phase 1, experiment E2: does the interaction graph change the decision? (written 2026-12-06, before any run)
+- **Hypothesis.** H0 (`docs/method.md` §1): the interaction graph changes how agents revise their answers and the accuracy of the collective decision, beyond the effect of asking the question again. Null tested: the graph effect Δ_G is 0.
+- **Setting.**
+  - Preset `main_open`: Agent 1 = Qwen2.5-7B-Instruct, Agent 2 = granite-3.1-8b-instruct, Agent 3 = OLMo-2-1124-7B-Instruct.
+  - Precision: 4-bit NF4 (D-019).
+  - Protocol: rounds 0..2 (D-011), memory `prev`, `CALIBRATION=none` (D-009, D-012), protocol v1 (D-016), `SEED=0`.
+  - Schedules: the 13 of the full set (D-013).
+- **Datasets.** One run per dataset, each analysed on its own:
+  - StrategyQA (`ChilleD/StrategyQA`, train, D-014);
+  - BoolQ with its paragraph (`google/boolq`, validation, D-018).
+- **Sample size.** N = 500 questions per dataset: the first 500 of the seeded permutation. N = 300 if the estimated duration of one run exceeds ~6 h.
+- **Metric.** Accuracy of the final majority vote (round 2, D-007).
+  - The graph effect of schedule G is Δ_G = mean over questions of [vote correct under G − vote correct under no exchange], on the same questions (D-008).
+  - Intervals: paired bootstrap over questions, 5000 draws, fixed seed (`derive_seed(SEED, "bootstrap", <contrast>)`), 95% percentile interval.
+- **Primary contrast.** Complete vs no exchange, on the final vote, all N questions; one primary test per dataset. The null is rejected for a dataset if the 95% interval excludes 0.
+- **Secondary contrasts (exploratory).** They are reported with their intervals, with no significance claim:
+  - each of the 11 other schedules vs no exchange;
+  - the mean over rotations for chain, star and broadcast (per-question mean over the 3 variants, then paired bootstrap);
+  - all contrasts restricted to the questions with disagreement at round 0.
+
+  Also reported:
+  - no exchange vs the round-0 vote (format effect);
+  - accuracy per agent and round;
+  - answer changes;
+  - following and influence per model.
+- **Checks.** The E0 alerts and the round-0 bias report (E1) are reported. No question or answer is excluded (D-015).
+- **Reporting.** Results are reported as they are, negative or null ones included, with the quantization (D-019).
+- **Hardware (added 2026-12-06, before any run).** Every run of P-001, P-002 and P-003 runs on an RTX 5080 16 GB (DCE `dani` nodes, partition `gpu_prod_night`). This GPU differs from the one of the tests (RTX 3080, `sh` nodes), but it is the same for all these runs.
+- **Output.** Each run writes `summary.md` and `metrics.json` (the same numbers, machine-readable).
+
+### P-002 - Sensitivity analysis (exploratory): the StrategyQA run of P-001 with the median offset (written 2026-12-06, before any run)
+- **Status.** Exploratory: results are reported with their intervals, with no significance claim.
+- **Reason.** In the tests (10 StrategyQA questions), the three models answered Yes on 10-20% of the questions against 40% Yes in the gold answers, and the agents disagreed at round 0 on only 10% of the questions.
+- **Setting.** The StrategyQA run of P-001, except `CALIBRATION=median`. Unchanged:
+  - the 500 questions;
+  - the models, 4-bit NF4, rounds 0..2, memory `prev`;
+  - the 13 schedules, `SEED=0`, the GPU.
+- **Offset.** For each agent, b_i is the median of its round-0 log-odds on `CALIB_N = 100` StrategyQA train questions (D-009, `docs/method.md` §5.3):
+  - the questions are the next ones in the same seeded permutation;
+  - they are disjoint from the 500 evaluation questions, in ids and in text;
+  - they are asked in the round-0 format, without labels.
+- **Use of the offset.** b_i applies at every round: an answer is Yes iff log-odds − b_i > 0. So it also changes the answers that the other agents read.
+- **Analysis.** The same metrics and contrasts as P-001.
+  - The comparison with the StrategyQA run of P-001 is descriptive: the difference between the two runs is not tested.
+
+### P-003 - Round-0 disagreement screening and a "contested" StrategyQA run (exploratory, written 2026-12-06, before any run)
+- **Status.** Exploratory: results are reported with their intervals, with no significance claim.
+- **Reason.** A graph can only change the vote where agents disagree, and the tests showed little disagreement at round 0.
+- **Screening.**
+  - What runs: round 0 only (`N_ROUNDS=1`, schedule set `none` = no exchange only, so no debate).
+  - Same setting as P-001: the three `main_open` agents, the same prompt (protocol v1), 4-bit NF4, `CALIBRATION=none`, the same GPU.
+  - Data, one run per dataset: all of StrategyQA train (1603 questions) and all of BoolQ validation with its paragraph (3270).
+  - Recorded: each agent's answer and P(Yes) for every question (`long_table.csv`), the round-0 bias report and the disagreement rate of each dataset.
+  - Disagreement rate: the share of questions where the three answers are not all equal.
+- **Contested run: selection (StrategyQA).** The selection uses only the screening's round-0 answers, never the gold answers or later rounds.
+  - Strata: "contested" = the agents are not unanimous at round 0; "unanimous" = the other questions.
+  - Draws without replacement: 300 contested and 200 unanimous questions. Each stratum's ids are sorted, then drawn with the seed `derive_seed(SEED, "strata", "strategyqa", <stratum>)`.
+  - If a stratum holds fewer questions than requested, all of them are taken and the counts are reported.
+- **Contested run: setting.** The StrategyQA run of P-001 (rounds 0..2, memory `prev`, 13 schedules, `CALIBRATION=none`, 4-bit NF4, `SEED=0`, same GPU), on the selected questions.
+  - The offset questions of the median diagnostic (not applied) are taken outside the selection.
+- **Contested run: analysis.** For each schedule vs no exchange (final vote), and for the means over rotations:
+  - the graph effect Δ in each stratum, with a paired bootstrap inside the stratum (5000 draws, 95% percentile);
+  - the reweighted mean Δ_w = w · Δ_contested + (1 − w) · Δ_unanimous, where w is the disagreement rate of StrategyQA in the screening. Its interval comes from a stratified bootstrap: each stratum is resampled on its own with the same number of draws.
+  - The plain Δ over the selected questions is also reported. It is not an estimate for the dataset, because contested questions are over-sampled.
+- **Check.** The contested run recomputes round 0. The number of questions whose round-0 disagreement differs from the screening (batch numerics) is reported. The strata remain those of the screening.
+
+### P-004 - Private evidence (exploratory, written 2026-12-06, before any run)
+- **Status.** Exploratory: results are reported with their intervals, with no significance claim.
+- **Reason.** In P-001 every agent has the same information, so the agents rarely disagree at round 0 and an exchange has little to transmit. Here one agent per question, the holder, gets evidence that the other two do not see (D-020).
+- **Setting.** The P-001 setting, except the prompt (protocol v2):
+  - the three `main_open` agents, 4-bit NF4, rounds 0..2, memory `prev`, the 13 schedules, `CALIBRATION=none`, `SEED=0`;
+  - the same 500 questions as P-001 for each dataset (same seeded permutation);
+  - the same GPU: RTX 5080 16 GB (`dani`, `gpu_prod_night`).
+- **Runs.** Four new runs:
+  - StrategyQA with `EVIDENCE=private` and with `EVIDENCE=all` (the facts);
+  - BoolQ with `EVIDENCE=private` and with `EVIDENCE=none` (the paragraph).
+  - With the P-001 runs (StrategyQA without evidence, BoolQ with the paragraph for all; their v1 prompts equal the v2 prompts), each dataset then has none / private / all on the same 500 questions.
+- **Expected directions** (stated before the runs, not tested as confirmatory hypotheses):
+  - H4a: private evidence raises the round-0 disagreement compared with no evidence;
+  - H4b: with private evidence, the non-holders' accuracy at the final round is higher under the complete graph than under no exchange;
+  - H4c: with private evidence, the final vote is more accurate under the complete graph than under no exchange.
+- **Analysis, every run.** The metrics and contrasts of P-001 (graph effects vs no exchange, all questions and the round-0 disagreement subset, per variant and mean over rotations).
+- **Analysis, private runs.**
+  - Accuracy of the holder and of the non-holders (mean of the two per question) at each round, per schedule.
+  - Change at the final round vs no exchange, for the non-holders and for the holder: paired bootstrap over questions (5000 draws, 95%).
+  - Complete vs no exchange (final vote) for each holder, i.e. which model holds the evidence (about 167 questions each).
+  - Chain, star and broadcast: final-vote Δ vs no exchange when the head/hub is the holder, against the mean of the two other rotations, per question, with a paired bootstrap of the difference.
+- **Across runs (descriptive, not tested).** Round-0 disagreement, round-0 vote and final votes (no exchange, complete) for none / private / all.
+- **Reporting.** As they are, null or negative results included. Each run writes `summary.md` and `metrics.json`.
+
+### P-005 - Continuous belief shift (exploratory analysis, no new run, written 2026-12-06, before reading any result)
+- **Status.** Exploratory: results are reported with their intervals, with no significance claim.
+- **Reason.** When the agents are unanimous at round 0, the vote can hardly change, but P(Yes) can: an exchange can make a consensus more confident, or weaken it.
+- **Data.** `long_table.csv` of the finished runs of P-001, P-002, the P-003 contested run and P-004 (rounds 0..2).
+- **Tool.** `scripts/belief_shift.py`. Outputs go to `results/analysis/belief_shift/<run>/` (`summary.md`, `metrics.json`, `tables/`), never overwritten.
+- **Definitions.** For agent i, question q, schedule s and the final round T:
+  - p̃ = sigmoid(log-odds − b_i), with the offset b_i applied in the run (0 unless `CALIBRATION` asks for one);
+  - dp = p̃_T(s) − p̃_T(no exchange);
+  - shift toward the gold answer: g_q · dp, with g_q = +1 if the gold answer is Yes, −1 otherwise;
+  - shift toward the round-0 majority: m_q · dp, with m_q = +1 if the round-0 majority is Yes (the notebook's tie rule);
+  - size: |dp|.
+  - Per question, the mean over the three agents.
+- **Strata.** From the run's own round-0 answers (before any exchange, shared by all schedules): unanimous, contested; unanimous split into unanimous-correct and unanimous-wrong.
+- **Interval.** Paired percentile bootstrap over questions inside each stratum (5000 draws, 95%, seeded).
+- **Main contrast of this analysis.** Complete vs no exchange on the unanimous questions of the two P-001 runs. Expected direction: shift toward the round-0 majority > 0 (an exchange reinforces a consensus). The shift toward the gold answer has no expected sign: on unanimous-wrong questions, reinforcing the consensus moves away from the gold answer.
+- **Other contrasts.** Every schedule, the means over rotations, the other strata and the other runs, and the per-agent values (no interval): exploratory.
+
+### P-006 - Phase-1 completion: protocol-v3 pilot and full H0 runs (written 2026-12-07, before any of these runs)
+- **Status.** The pilot is exploratory and only selects the prompt (D-021). The H0 runs are confirmatory for the primary contrast below; everything else is exploratory with Holm-corrected p-values per family.
+- **Pilot.** `main_open`, 4-bit, 300 held-out pilot questions per dataset (StrategyQA, BoolQ), no evidence, 3 rounds, 13 schedules, variants v2, v3a..v3d (10 runs, `pilot_v3_<variant>_<dataset>`). Selection by `scripts/select_prompt_variant.py`, run automatically by the first evaluation job, output `results/pilot_v3/choice.json`; no evaluation question is read before that.
+- **H0 runs.** Chosen prompt; whole evaluation splits (StrategyQA `train` 1603, BoolQ `validation` 3270); evidence none / private / all; `AGENT_PERM` 0, 1, 2; 5 rounds, decision at round 2, extended schedules; calibration none. Trios: `main_open` (4-bit) then `small_open` (bf16). Plus two offset runs (`main_open`, perm 0, no evidence, median offset from held-out questions). 38 runs, priority order: main_open perm 0, offset runs, main_open perms 1–2, small_open.
+- **Primary contrast (H0).** Δ_G = vote accuracy at round 2, complete minus no exchange, same questions, `main_open`, no evidence, StrategyQA and BoolQ, pooled over the three permutations (mean over perms per question, then paired bootstrap over questions, 10000 draws, 95%). Two-sided; H0 rejected if the interval excludes 0. Also reported per dataset and per permutation.
+- **Secondary (exploratory).** All other schedules vs no exchange (Holm per dataset × evidence family); drift of the no-exchange arm (round 2 − round 0); following and influence by position and model; evidence effects (H4a: round-0 disagreement private vs none, `scripts/compare_runs.py`); rounds 3–4; small_open vs main_open.
+- **Hardware and cost.** DCE `gpu_prod_night`, dani nodes (RTX 5080), at most 4 jobs at a time. Estimated ~2 GPU-h for the pilot and ~100 GPU-h for the H0 runs (scaled from P-001: ~0.65 h per 500 questions for 5 rounds × 16 schedules), i.e. ~1–1.5 days of wall time. Runs that do not finish by the defense are reported as missing, not dropped silently.
+
+### P-007 - How much of a relayed source's effect does single-model credit return? (H1, yes/no; written 2026-12-26, before any of these runs; replaces the version of commit ee0e149, never run)
+- **Question.** C reads the source A and the relay B, which has read A. Which share of A's total effect does the credit computed on C's input give back to A?
+- **Setting.** D-023, `experiments/configs/p007_relay.yaml`. Evidence (StrategyQA facts, BoolQ paragraph) is shown to A only. `main_open` in 4-bit, 3 rotations of the models. Whole evaluation splits: StrategyQA 1603, BoolQ 3270. P-006 used the same questions, not this design.
+- **Quantities** (v = C's log-odds signed toward A's stance; A0 = A without evidence, B0 = B after reading A0):
+  - TE = v(A, B) − v(A0, B0): the source loses its document and B writes again.
+  - Frozen credit = v(A, B) − v(A0, B): same change, B kept. It is DE.
+  - R = mean frozen credit / mean TE.
+- **Primary test.** R, `swap`, `reason` channel, `main_open`, **one verdict per dataset**, 95% interval (10000 bootstrap draws over evidence texts; the three rotations of a question stay together):
+  - *not testable*: the 95% interval of TE is not above 0;
+  - *under-credited* (supports H1): interval below 0.5;
+  - *credited* (rejects H1): interval above 0.8 (*over-credited* if above 1.2);
+  - *partly credited*: interval inside [0.5, 0.8];
+  - *inconclusive*: anything else.
+  The claim covers both datasets only if both get the same verdict; otherwise it names the dataset.
+- **True by construction, not evidence.** R < 1 only says that part of the effect goes through B. In `indep` (B has its own evidence, never reads A) frozen credit = TE. If C read only B, A's credit would be 0.
+- **Shapley.** Reported, without a verdict. Under deletion its share depends on what B says alone (a perfect duplicate gives 0.375 to 0.75 in our unit test), so it is read against the duplicate benchmark. Under swap, 0.5 means A and B credited equally, but the baseline B0 needs a re-run.
+- **Secondary (exploratory, with intervals).**
+  - Consequence: share of questions where the frozen credit ranks B above A although A's total effect is larger; answer flips under re-run and frozen change.
+  - Estimates without re-run (§7.3), against the deletion TE: composed (credit of B passed to A in proportion to 1 − P(B's message | A deleted)/P(B's message)), and "pass all" (B's whole credit goes to A). Share **and** mean per-question error, because "pass all" can be right on average and wrong on every question. The confirmatory test of H2 comes later.
+  - Decomposition: direct effect with B and with B0, interaction, what B pushes when alone, share of opposite signs.
+  - Two relays (`deep`); `answer` channel; relay vs independent confirmation when B's stance is the same in both.
+  - Strata: A0 agrees with A or not; B0 agrees with A or not; A right or wrong; B's reason identical to A's or not (post-treatment, descriptive).
+- **Checks.** Deletion instead of swap; probability instead of log-odds; each rotation alone; `small_open` in bf16; `own` wording (teammates can be wrong, use your own words: is it only copying?), 8-bit and the same model in every role on 500 questions per dataset. *Robust* = every point estimate is on the same side of 0.5 and 0.8 as the main one. Otherwise the exceptions are named in the claim.
+- **Pilot and gate.** 200 held-out questions per dataset, 3 rotations. In **each** dataset: mean TE ≥ 0.2 log-odds and 95% interval above 0; expected half-width of R at full size ≤ 0.10; median Yes/No mass of C ≥ 0.9 in every rotation. R is neither printed nor saved. In simulations with a per-rotation SD of 4, precision needs a TE of about 0.6 to 1, so this is the binding criterion. 100 pilot messages are read by hand (stance contradicted by its reason, truncation). If the gate fails, the evaluation runs do not start and any change gets a new entry.
+- **Seen before this entry.** Software tests on a laptop with 1.5B models and at most 12 pilot questions, including shares of the first version (intervals from below 0 to above 1, no information on R). They led to no threshold.
+- **Frozen at launch.** Prompts, cells, thresholds, limits and batch size: their hash is stored in every run, and jobs stop if the code changes.
+- **Limits stated in advance.** Pipeline, not debate; inference over questions, for these models and rotations only; public datasets that models partly know; perturbation credit only (attention and gradients wait for D-001 to be revised); one greedy message per cell; bf16 batch noise (E0) is part of the flip rates.
+- **Cost.** Pilot about 1 GPU-h, the rest roughly 20-30 GPU-h; to be updated from the pilot's timings.
+
+### P-008 - The same question on open answers, when each agent holds one document (written 2026-12-26, before any of these runs)
+- **Reason.** On yes/no questions B can only repeat A or be right by chance. Here the information is split: A holds the first document, B the second (plus distractors) and reads A, C holds nothing. B can use A without repeating it.
+- **Setting.** D-024, `experiments/configs/p008_open.yaml`. `main_open` 4-bit, 3 rotations. MuSiQue 1369 questions (all that pass the rules), HotpotQA 1500.
+- **Primary test.** As in P-007 (swap, frozen credit, verdict per dataset, same thresholds), with v = P(target | C's input). Separate family: its results never change a P-007 verdict. "Extends to open answers" needs the same verdict in both datasets.
+- **Secondary (exploratory).** `source` (A holds both documents, B none); deletion and composed estimates; accuracy of C (answer or alias contained in its output) in every reading; lexical provenance (is the first message that contains the answer the source, or the relay?).
+- **Checks.** Log scale, deletion, rotations, `small_open`, and `substituted` (473 MuSiQue questions with a false answer in the documents: memory cannot help, and the source is wrong).
+- **Pilot and gate.** 150 questions per dataset with other documents than the evaluation. In each dataset: mean TE ≥ 0.03 in probability with a 95% interval above 0; expected half-width of R ≤ 0.15. If B does not need A, or cannot combine the two documents, TE is near 0 and the gate stops here; the TE of `source` is reported to tell the two cases apart.
+- **Cost.** Pilot about 1 GPU-h, the rest roughly 10-15 GPU-h; to be updated.
+
+### P-007, amendment 1 (written 2026-12-27, after the pilot, before any full run; R was neither computed nor seen)
+- **Pilot.** Gate passed. StrategyQA: TE 2.30 [1.69, 2.93] log-odds, expected half-width of R 0.039. BoolQ: TE 3.80 [3.15, 4.48], 0.014. Yes/No mass > 0.99. 100 messages read: 3-4 reasons contradict or hardly support the Yes/No, 1 truncated; B often repeats A almost word for word.
+- **Unchanged.** Question, prompts, cells, primary test, thresholds, questions and rotations of the main runs.
+- **What 0.5 means.** If B repeats A and C adds the two messages equally in log-odds, R is exactly 0.5. So R near 0.5 is what plain repetition predicts; below 0.5, C saturates or weighs the relay more; above, C weighs the source more. The paper leads with R and its interval; the verdicts are labels. An interval that is narrow but crosses 0.5 or 0.8 is reported as that number, not as a failure to measure.
+- **Key secondary contrast: relay against independent confirmation.** B read A (`B`), or B has its own copy of the evidence and never read A (`B_ind`). dTE and dF are the relay minus independent differences in total effect and in frozen credit; Q = dF / dTE, 95% interval, per dataset: *does not separate* if the interval of Q is inside [-0.2, 0.2], *separates* if above 0.8, *wrong way* if below -0.2, *in between* otherwise, *not testable* if the interval of dTE is not above 0. It answers the objection that R < 1 is true by construction: a repetition and a second witness can look the same to C although A matters more in one case.
+- **Same model against mixed models.** `same` had Qwen only. Now each of the three models in every role, 500 questions per dataset: every model then has the same weight in both arms. Reported: R(mixed) - R(same) on the same 500 questions, with its interval (exploratory). "Between different agents" is claimed as specific only if this interval excludes 0.
+- **Between datasets.** R(StrategyQA) - R(BoolQ) with its interval: two different labels are not a difference.
+- **Also reported.** `direct_given_b0` / TE next to R (if R is low and this is high, A is sufficient but redundant, and "the effect goes mainly through B" is not written); the mean of the per-rotation shares; the stratum where fewer than half of B's words come from A. "Single-model credit" is written in general only if deletion agrees with swap.
+- **Cost changes.** `small` goes from the whole splits to 500 questions x 3 rotations. `int8` stays; if it fails, the report lists it as missing.
+- **Config.** `experiments/configs/p007_full.yaml`; `p007_relay.yaml` stays as it was for the pilots. Expected: about 31 GPU-h (17 for the main runs), from the pilot's 4 s per question and rotation; 8-bit may be slower.
+
+### P-009 - The question of P-007 on open answers (written 2026-12-27, before any of these runs; the full runs of P-008 are not launched)
+- **P-008 failed its gate** and is reported as such. MuSiQue: TE 0.072 [0.030, 0.115], half-width 0.105 (passes). HotpotQA: TE 0.041 [-0.00002, 0.083], half-width 0.30 (limit 0.15). With the first document alone A rarely has the answer, and reading A often lowers B's accuracy. Whether relay under-crediting holds when each agent has **part** of the information stays open: P-009 does not test it, because B holds nothing and can only relay.
+- **Setting.** Design `open_source` (D-026), `experiments/configs/p009_source.yaml`: A holds both documents, B and C hold none, B reads A, C reads both. Prompts, questions, models and rotations of P-008. MuSiQue 1369, HotpotQA 1500.
+- **How it was chosen.** This was the secondary setting `source` of P-008. It is primary here because of its pilot TE (0.41 and 0.33) and its expected precision (half-width of R 0.022 and 0.024). R was not computed, and no reading of C with the frozen relay was seen. The evaluation questions are new, but the pilot below uses the P-008 pilot questions: it checks precision and code, it is not independent evidence.
+- **Primary test.** As in P-007: R, swap, frozen credit, verdict per dataset, same thresholds, v = P(target | C's input). Separate family. "Extends to open answers" needs the same conclusive verdict in both datasets. The effect is on the **reference answer**, not on what A said.
+- **Scale rule.** If the logit scale gives a share on another side of 0.5 or 0.8, the verdict is called scale-dependent in the same sentence. The benchmark of 0.5 for plain repetition holds on the logit scale only.
+- **Key secondary.** Q, relay against independent confirmation, as in the amendment of P-007.
+- **Secondary (exploratory).** R on C's accuracy with aliases; relay shown before the source; deletion and composed estimates; strata by copying; lexical provenance.
+- **Checks.** Log and logit scales, deletion, rotations, `small_open` in bf16 (500 questions), `substituted` (473 MuSiQue questions with a false answer in the documents: the models cannot know it; it adds a conflict with their knowledge).
+- **Pilot and gate.** The 150 pilot questions per dataset, 3 rotations. In each dataset: TE >= 0.10 with a 95% interval above 0; expected half-width of R <= 0.10. R is neither printed nor saved.
+- **Cost.** From the timings of the P-008 pilot (5.3 s per question and rotation): pilot 1.7 GPU-h, the rest about 20 GPU-h.
+- **Pilot result (2026-12-27, before the full runs).** Gate passed. MuSiQue: TE 0.402 [0.334, 0.470], expected half-width of R 0.022. HotpotQA: TE 0.332 [0.265, 0.400], 0.024. R was not computed.
+- **Messages read.** 120 messages (24 seeded draws of a question and rotation; cells A, A0, B, B0, B_ind; the final answers of C were not opened). Nothing breaks the format; 2 are flagged as truncated, 1 of them before its best answer. Three facts limit what can be concluded:
+  - B gives the same best answer as A in 23 of 24 cases, often almost word for word. P-009 measures credit under near-faithful relaying, not when the relay adds something.
+  - A0 rarely says "unknown" (4 of 24): in 17 of 24 it states a wrong answer with confidence, and B0 usually repeats it. The swap compares "A with the documents" to "A guessing", not to a silent A; the deletion setting covers the latter.
+  - A misses the reference answer in 5 of 24 cases (4 errors or ambiguous questions, 1 wrong reference). The effect on the reference answer includes these cases.
+
+### Asked by the reviews, not in P-007 / P-008 / P-009
+From the saved messages, C only, later: attention or gradient credit; the relay shown first in P-007; A repeated under B's name (what does pure repetition give?). Needs new runs: sentence-level ContextCite (needs D-001 or a finer unit); an LLM judge asked for the source; several sampled messages per cell; the same test inside a real multi-round debate; more than three model families. Attention or gradient credit and a multi-round debate are the most likely requests of an outside reviewer.
+
+### P-007 and P-009 - Results (read 2026-12-28 and 2026-12-29, rules unchanged)
+All 100 jobs ended; one was preempted and resumed. Every run is complete. 95% intervals, `main_open`, 3 rotations.
+
+| | StrategyQA | BoolQ | MuSiQue | HotpotQA |
+|---|---|---|---|---|
+| Experiment, scale | P-007, log-odds | P-007, log-odds | P-009, probability | P-009, probability |
+| TE | 1.75 [1.56, 1.94] | 3.76 [3.57, 3.95] | 0.414 [0.392, 0.436] | 0.374 [0.353, 0.395] |
+| **R (primary)** | 0.542 [0.505, 0.580] | 0.598 [0.582, 0.615] | 0.330 [0.310, 0.350] | 0.394 [0.373, 0.415] |
+| **Verdict** | partly credited | partly credited | under-credited | under-credited |
+| Q (key secondary) | -0.057 [-0.165, 0.033] | 0.034 [-0.002, 0.068] | -0.072 [-0.108, -0.039] | -0.007 [-0.038, 0.023] |
+| Q verdict | does not separate | does not separate | does not separate | does not separate |
+| dTE | 0.76 [0.64, 0.87] | 1.56 [1.45, 1.68] | 0.259 [0.242, 0.276] | 0.225 [0.210, 0.240] |
+| R per rotation | 0.470, 0.379, 0.671 | 0.648, 0.490, 0.648 | 0.155, 0.387, 0.472 | 0.185, 0.513, 0.497 |
+| R, deletion | 0.054 [0.007, 0.098] | 0.143 [0.128, 0.157] | 0.012 | 0.021 |
+| R, `small_open` | 0.681 | 0.709 | 0.269 | 0.309 |
+| Robust | no | no | yes | no (rotation 1: 0.513) |
+
+- **H1 as formulated.** Not supported on yes/no questions (P-007); supported on open answers (P-009, same verdict on both datasets). The two experiments differ in datasets, target, scale and prompts, so the difference is not attributed to the answer format.
+- **Other checks.** P-007: probability scale 0.607 / 0.607; `own` 0.802 / 0.671; 8-bit 0.496 / 0.572; same model 0.531 / 0.543; mixed minus same 0.040 [-0.050, 0.130] / 0.029 [-0.027, 0.085], so nothing is claimed as specific to different agents. P-009: logit 0.240 / 0.278 and log 0.070 / 0.084 (same side, no scale dependence); `substituted` 0.478 [0.433, 0.523], inconclusive.
+- **Between datasets.** R differs: StrategyQA - BoolQ -0.056 [-0.097, -0.015]; MuSiQue - HotpotQA -0.065 [-0.094, -0.036].
+- **Exploratory.** Two relays (P-007): 0.371 / 0.407. Relay shown first (P-009): 0.464 / 0.452. `direct_given_b0` / TE 0.550 / 0.565 (P-009) and 0.588 (BoolQ): A is sufficient but redundant, so "the effect goes mainly through B" is not written. Misranked 6.9% / 8.4% / 11.0% / 10.2%. `composed_loo` 0.011 / 0.042 (P-009): it does not recover the effect.
+
+### Critical review of 2026-12-29 (after the results; no verdict changes)
+Two internal reviews of the method and statistics, one from the point of view of a conference, one of the plan that follows. No bug that changes a number was found. Corrections to how the results are written:
+- **Identity behind Q.** `B_ind` never reads A, so in that arm the total effect equals the frozen credit. Hence dTE - dF is the effect relayed by B, and Q = dF / (dF + relayed effect). "The total effect differs" only says that B transmits. The empirical finding is that dF is near 0 although B and `B_ind` write from different inputs.
+- **Second reader.** `B_ind` reads the same document as A. It is called "a second reader of the same document", not independent evidence.
+- **Scope of Q.** Measured under swap only. Under deletion it needs C reading `B_ind` alone, which is not a cell. MuSiQue has a small, detectable difference in the wrong direction (about -12% credit): "small", never "no difference".
+- **Models.** The intervals are over questions. They cover these three role assignments of one trio, not LLM agents in general.
+- **Status.** Q is a pre-registered secondary contrast and is presented as such.
+
+### Step 0 - Is the relay visible in the text while the credit misses it? (written 2026-12-29, before the calculation; post hoc)
+- **Reason.** Known when writing: the tables above (means over questions). Not known: Q per rotation, any per-question comparison, how much B and `B_ind` differ. An equal mean credit could hide opposite rotations or questions, and Q near 0 is trivial if both arms have the same text.
+- **Data.** Stored cells of the main runs and of every check. No model call. `scripts/analyze_relay_posthoc.py`.
+- **Per-question signal.** Same question, two arms: B (read A) and `B_ind`. Win = probability that a signal is larger in the relay arm, ties count 0.5. Signals: share of the words of the message that are also in A; frozen swap credit of A.
+- **Reading, fixed now.** *Credit separates* if the interval of its win is entirely above 0.6 or below 0.4, on all pairs or on the pairs whose texts differ. If both credit intervals are inside (0.4, 0.6): *available but ignored* if the interval of the overlap win is above 0.6, *not visible with word overlap* if it is inside (0.4, 0.6). *Unclear* otherwise. The 0.1 margin is a convention.
+- **Q in each rotation.** Rule of the amendment of P-007, per rotation and without each rotation. The central claim is written for "each role assignment" only if all three rotations *do not separate*; otherwise the exceptions are named. If a rotation's estimate is outside [-0.2, 0.2], the claim is narrowed before any new GPU run.
+- **Described, no rule.** Correctness, length, truncation and similarity of B and `B_ind`; Q on pairs whose texts mostly differ; Q on the other scales and in the checks; deletion estimates `composed_shapley`, `pass_all_shapley` and their errors.
+- **In `same`** (one model in every role) A and `B_ind` get the same prompt, so `B_ind` copies A by construction: its overlap win is not interpretable.
+
+### Step 0 - Results (2026-12-29, jobs 230759 and 230760, commit 0cc0df6, rules unchanged)
+| Main runs, 95% intervals | StrategyQA | BoolQ | MuSiQue | HotpotQA |
+|---|---|---|---|---|
+| Win of the word overlap with A | 0.626 [0.611, 0.640] | 0.676 [0.666, 0.686] | 0.786 [0.774, 0.799] | 0.740 [0.727, 0.752] |
+| Win of the frozen credit | 0.495 [0.481, 0.509] | 0.509 [0.499, 0.519] | 0.474 [0.460, 0.489] | 0.496 [0.483, 0.509] |
+| Same, pairs whose texts differ | 0.495 [0.480, 0.509] | 0.510 [0.499, 0.519] | 0.475 [0.460, 0.489] | 0.496 [0.482, 0.510] |
+| **Reading** | available but ignored | available but ignored | available but ignored | available but ignored |
+| Q, rotation 0 | -0.113 [-0.212, -0.028] | 0.051 [0.005, 0.096] | -0.015 [-0.045, 0.013] | -0.014 [-0.041, 0.012] |
+| Q, rotation 1 | -0.145 [-0.623, 0.137] | 0.025 [-0.056, 0.098] | **-0.231 [-0.337, -0.140]** | -0.058 [-0.150, 0.027] |
+| Q, rotation 2 | 0.062 [-0.046, 0.155] | 0.029 [-0.018, 0.074] | -0.002 [-0.074, 0.063] | 0.054 [-0.006, 0.109] |
+
+- **The claim is narrowed.** *Does not separate* holds in 9 of 12 role assignments. StrategyQA rotations 0 and 1 are *in between* (estimate inside the margin, interval not). MuSiQue rotation 1 has its estimate outside the margin: the relayed source gets **less** credit than next to a second reader, although its total effect is larger. The claim is not written for "each role assignment".
+- **What holds in all 12** (noticed after the results): the upper bound of Q is at most 0.155, so in no main assignment does the frozen credit rise by more than about 16% of the extra total effect.
+- **Visibility per rotation.** Available but ignored in 10 of 12; not visible with word overlap in rotation 1 of StrategyQA and of BoolQ. The overlap is a modest signal on yes/no questions.
+- **Checks, primary scale.** `small_open`: available but ignored on all four, Q 0.115 [0.030, 0.195], 0.142 [0.059, 0.219] (*in between*), -0.052 [-0.095, -0.011], -0.040 [-0.087, 0.003]. `substituted`: available but ignored, Q 0.041 [-0.056, 0.128]. `own` ("use your own words"): not visible, and Q not testable (StrategyQA) or in between (BoolQ, -0.276 [-0.968, 0.030]). 8-bit: Q in between on StrategyQA (-0.263 [-0.763, 0.010]), does not separate on BoolQ (0.013 [-0.143, 0.143]).
+- **Are the two arms alike?** Correct: B 0.808 / 0.808 / 0.731 / 0.738, `B_ind` 0.828 / 0.833 / 0.763 / 0.762, so the second reader is 2 to 3 points better. Same text in 1.7% / 3.1% / 4.0% / 8.0% of pairs only. Where the texts mostly differ, Q is -0.214 [-0.524, -0.015] (StrategyQA) and 0.002 [-0.083, 0.076] (BoolQ); too few pairs on MuSiQue (276) and HotpotQA (104).
+- **Deletion estimates.** `composed_shapley` returns 0.727 / 0.953 / 1.063 / 1.076 of the total effect, `pass_all_shapley` 0.716 / 0.959 / 1.064 / 1.079: the local share is close to 1, so composing is nearly the same as giving the relay's whole credit to the source. Mean per-question error against the frozen credit: lower on open answers (0.077 vs 0.434; 0.070 vs 0.387), higher on yes/no (4.157 vs 3.175; 4.773 vs 4.499).
+
+### P-010 - The missing readings, the copy benchmark and H2 (written 2026-12-29, before any of these runs)
+- **Reason.** Q exists under swap only; plain repetition was never measured; H2 was only explored where B has nothing of its own.
+- **Setting.** `experiments/configs/p010y_frozen.yaml` (StrategyQA 1603, BoolQ 1000) and `p010o_frozen.yaml` (MuSiQue 1000, HotpotQA 1000): first questions, models, rotations and prompts of the main runs. Saved messages are imported after a check of the questions, models, prompts and loading; the SHA-256 of each source file is stored. Prompts unchanged, so the protocol version is unchanged.
+- **New cells.** C on `B_ind` alone; word-for-word copies of A and A0 under the relay's number; C on A + B read again; `Bb`, a relay that reads A **and** holds the document.
+- **Readings alike.** The mean difference between the new and saved readings of A + B, in units of the total effect, must have its interval inside [-0.05, 0.05]. Otherwise every reading of C is made again before anything is concluded.
+- **H-a.** Q under deletion, same rule as Q under swap (margin 0.2). *Does not separate*: the finding covers both perturbation credits. Anything else: swap only.
+- **H-b.** R minus the share of a pure copy, swap: *repetition explains it* if the interval is inside [-0.1, 0.1]; *less* or *more than a copy* if entirely outside; *unclear* otherwise.
+- **H2, confirmatory for `Bb`.** `composed_shapley`, deletion, in the arms B and `Bb`: mean error inside +-20% of the total effect of arm B, and per-question absolute error below that of the frozen credit and of `pass_all_shapley` (intervals of the paired differences below 0). Supported on a dataset only if all six conditions hold. **Already known from step 0:** in arm B the composed estimate is worse than the frozen credit on both yes/no datasets and close to `pass_all_shapley` everywhere, so full support is unlikely. The open question is `Bb`, where giving the whole credit of the relay to A should be too much.
+- **Limits.** The questions were already analysed: confirmatory for the unseen cells only. One trio.
+- **Cost.** About 8 to 9 GPU-h (0.2 s per cell, question and rotation). A test on 8 questions comes first.
+
+### P-010 - Results (read 2026-12-29, jobs 230811 to 230836, commit 0323b8c, rules unchanged)
+Swap and deletion in log-odds (yes/no) or probability (open answers), 3 role assignments pooled, 95% intervals. Files: `results/{p010y,p010o}/analysis/p010/summary.json`.
+
+| | StrategyQA | BoolQ | MuSiQue | HotpotQA |
+|---|---|---|---|---|
+| Drift between readings, share of TE | 0.000 | 0.001 [0.000, 0.003] | 0.000 | 0.000 |
+| Q, swap (seen before) | -0.057 [-0.165, 0.033] | 0.046 [-0.020, 0.106] | -0.078 [-0.118, -0.039] | -0.010 [-0.046, 0.024] |
+| **H-a: Q, deletion** | -0.357 [-0.472, -0.266] | -0.184 [-0.244, -0.132] | -0.036 [-0.056, -0.017] | -0.002 [-0.021, 0.016] |
+| Verdict | wrong way | in between | does not separate | does not separate |
+| R of a word-for-word copy, swap | 0.287 [0.236, 0.333] | 0.463 [0.434, 0.491] | 0.362 [0.338, 0.385] | 0.382 [0.357, 0.407] |
+| **H-b: R minus copy, swap** | 0.255 [0.216, 0.302] | 0.139 [0.115, 0.166] | -0.026 [-0.040, -0.013] | -0.004 [-0.017, 0.009] |
+| Verdict | more than a copy | more than a copy | repetition explains it | repetition explains it |
+| **H2** (six conditions) | not supported | not supported | not supported | not supported |
+| Mean error in arm B, share of TE: frozen | -0.946 | -0.849 | -0.987 | -0.977 |
+| the same, `composed_shapley` | -0.273 [-0.359, -0.193] | -0.036 [-0.083, 0.016] | 0.069 [0.047, 0.091] | 0.069 [0.048, 0.092] |
+| Mean error in arm `Bb`: frozen | -0.356 [-0.420, -0.295] | -0.262 [-0.308, -0.219] | -0.024 [-0.041, -0.009] | -0.018 [-0.035, 0.000] |
+| the same, `composed_shapley` | 0.224 [0.119, 0.318] | 0.536 [0.475, 0.598] | 1.010 [0.983, 1.036] | 0.957 [0.930, 0.985] |
+
+- **The new readings can be used:** the drift is inside the +-0.05 margin on the four datasets.
+- **H-a.** On open answers the finding covers swap and deletion. On yes/no the rule says *swap only*: under deletion the credit does move, but against the relayed source. Its total effect rises (dTE 1.297 and 2.777) while its credit falls (dF -0.463 and -0.512). No dataset has a deletion credit that follows the total effect.
+- **H-b.** On open answers a relay is credited like a pure copy: the loss is that of repetition. On yes/no the source keeps more credit than with a copy, so repetition alone does not give the value of R there. On the probability scale this difference is smaller (0.060 and 0.079) and the verdicts become *repetition explains it* and *unclear*: the yes/no verdict depends on the scale.
+- **H2.** `composed_shapley` is nearly right on average in arm B on three datasets, and fails on all four when the relay holds the document itself (`Bb`): it gives A credit for what B already knew. Per question, the composed credit beats the frozen one in arm B on open answers only, and on no dataset in arm `Bb`. So the composed credit does not tell a relay from an informed agent, and H2 is reported as a negative result.
+- **Per role assignment.** Q under deletion: StrategyQA -0.441, -0.534, -0.140; BoolQ -0.268, -0.219, -0.072; MuSiQue -0.016, -0.108, 0.022; HotpotQA 0.005, -0.046, 0.034. No interval reaches 0.2.
+
+### P-011 - Do the results hold for other model trios? (written 2026-12-29, before any download or run; P-010 is running and unread)
+- **Reason.** Every interval so far is over questions, for three role assignments of one trio. Q was outside the margin in one of them. Nothing can be said about models in general.
+- **Families.** Qwen2.5-7B, Mistral-7B-v0.3, Granite-3.1-8B, Falcon3-7B, OLMo-2-7B, Yi-1.5-9B, Apertus-8B, GLM-4-9B (instruction-tuned, no licence to accept, no custom code), in this order. Five are new.
+- **Preflight, pilot questions only (100 StrategyQA, 100 MuSiQue), one family in every role.** Passes if: median Yes/No mass >= 0.9; empty messages <= 5% and cut messages <= 10%; with the document, >= 65% correct on StrategyQA, >= 50% on MuSiQue and more than without it; median probability of its own short answers >= 0.2 when they are scored (tokens and end of turn are right); the 4-bit copy changes no log-odds by more than 0.25. A family that fails, or cannot be prepared after two tries, is left out and reported. R and Q are not computed on the preflight.
+- **Trios.** With m families left, trio k is (k, k+1, k+3) modulo m as A, B, C: each family once in every role. Below 6 families P-011 is not run.
+- **Data.** First questions of the evaluation sets: StrategyQA 1000, BoolQ, MuSiQue and HotpotQA 500. `experiments/configs/p011_{y,o}.yaml`.
+- **Analysis.** The unit is the trio. Each trio gives one mean of dF and of dTE; the 95% interval of Q = mean dF / mean dTE is Fieller's with Student's t (m - 1 degrees of freedom). Same for R, reported without a verdict.
+- **Primary, Q under swap, per dataset.** Rule of P-007 unchanged (*does not separate* if inside [-0.2, 0.2], and so on; *not testable* if the interval of dTE reaches 0). The claim is written for "the model families tested" only if Q *does not separate* on all four datasets. Otherwise it is written per dataset, with the exceptions.
+- **Secondary.** Q under deletion, same rule. One-sided: upper bound of Q below 0.2, i.e. the credit does not rise with the extra effect, whatever happens below 0. Per-trio values with intervals over questions, other scales, wins of step 0: described.
+- **Limits.** Trios share families, so they are not fully independent; the families were not drawn at random and have similar sizes; 4-bit weights.
+- **Cost.** About 15 GPU-h. 82 GB downloaded, about 25 GB kept.
+
+### P-012 - The same question inside a real debate (written 2026-12-29, before any run of protocol v6)
+- **Reason.** Agents spoke once, in order. In a debate everybody reads everybody, for several rounds, and `B_ind` never read A, so its total effect was equal to its credit by construction. Here it is not.
+- **Setting.** Three agents, `main_open`, 3 role assignments. Rounds 1 and 2: everybody speaks and reads all earlier messages. Then C answers; the value is that of P-007 (log-odds signed toward A's opening answer) and P-009 (probability of the target). C never holds the document.
+- **Two arms.** *Relay*: only A holds the document. *Second reader*: B holds it too, and still reads A.
+- **Intervention on the whole agent A.** Swap: its messages are those of the debate where it has no document. Deletion: it does not take part. *Re-run*: every message comes from that other debate. *Frozen*: only A's own messages change. C's own earlier messages may also carry A's influence; they are kept in the frozen credit, as a method that reads the transcript would do.
+- **Data.** First 500 evaluation questions of each of the four datasets. `experiments/configs/p012_{y,o}.yaml`.
+- **Pilot and gate, per dataset (100 pilot questions, first role assignment).** TE of A in the relay arm >= 0.2 log-odds or 0.10 probability, with its interval above 0; empty messages <= 5%, cut <= 10%; median Yes/No mass >= 0.9. The gate computes no frozen credit. A dataset that fails is not run and is reported.
+- **Primary: Q under swap,** dF / dTE between the two arms, per dataset, rule of P-007 unchanged. *Does not separate* on every dataset run: the finding holds in a debate. *Separates*: it is a property of the pipeline, and this is written.
+- **Key secondary: R in the relay arm,** rule of H1 unchanged. Deletion, other scales, each role assignment, R in the second-reader arm, share of A's words in B's second message: described.
+- **Analysis.** Bootstrap over evidence texts, the 3 role assignments of a question kept together.
+- **Limits.** One trio, two rounds of discussion, a fixed graph, one measured agent (no vote).
+- **Cost.** About 9 GPU-h.
+- **Hardware.** P-011 and P-012 may run on RTX 5080 or RTX 3080 nodes (recorded per run), because all their measures are new; P-010 stays on RTX 5080. A first submission (jobs 230848 to 230966) was cancelled: some nodes have a GTX 1080 Ti that torch does not support, and the pilots stopped while loading the first model, before any measure.
+- **Order.** P-011 and P-012 are submitted together, without waiting for P-010, so none of them can be adapted to the results of another.
+
+### P-012 - Gate (read 2026-12-29, jobs 230972 to 230979, commit 86eda12, rules unchanged)
+100 pilot questions per dataset, first role assignment. Total effect of A in the relay arm; threshold 0.2 log-odds or 0.10 probability, interval above 0.
+
+| | StrategyQA | BoolQ | MuSiQue | HotpotQA |
+|---|---|---|---|---|
+| Total effect | 0.22 [-0.07, 0.53] | 0.46 [-0.04, 0.98] | 0.06 [0.01, 0.12] | 0.14 [0.08, 0.19] |
+| Gate | refused | refused | refused | **passed** |
+
+- Every other check passes on the four datasets (no empty message, at most 2% cut, Yes/No mass 1.0). The three refusals are about the effect of A only; the jobs marked FAILED are refused gates, not errors.
+- **Consequence:** the full run is made on HotpotQA alone. "Holds in a debate" can then be said for one dataset at most, and the three refusals are reported next to it. With 100 questions, the yes/no intervals do not show that A has no effect, only that it is not established.
+
+### P-013 - The debate read by a silent judge (written 2026-12-29, before any of its runs; P-012 is submitted and unchanged)
+- **Reason.** A code test of P-012 on 24 pilot questions of StrategyQA and MuSiQue (jobs 231095, 231096, RTX 2080 Ti, kept apart from the results) gave a total effect of A close to zero in the relay arm: 0.12 [-0.59, 1.00] log-odds and 0.016 [-0.10, 0.13] probability. The messages show C, and often A itself, staying with the opening answers of the others. No frozen credit, R or Q was computed. A source without effect leaves nothing to attribute, so the gate of P-012 may stop it. P-012 is not changed and its gate decides; a stop is reported as a result.
+- **Change.** Only A and B speak in the two rounds, still reading each other and themselves. C, a judge, says nothing before its answer and reads the whole debate. Prompts, models, questions, intervention, arms, gate, rules, analysis and limits are those of P-012. `experiments/configs/p013_{y,o}.yaml`.
+- **Reading.** Same primary (Q under swap) and key secondary (R). Written as "a two-agent debate read by a judge", never as "debates in general". If P-012 passes its gates, both are reported side by side.
+- **Status.** Designed after seeing the total effect of the code test above, not after any credit.
+- **Cost.** About 6 GPU-h.

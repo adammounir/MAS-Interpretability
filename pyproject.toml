@@ -32,6 +32,7 @@ packages = ["src/masinterp"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-m 'not slow and not gpu'"
 markers = [
   "slow: downloads and runs a small real model",

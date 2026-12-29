@@ -1,0 +1,39 @@
+# P-009 (docs/decisions.md): relay test on open short answers, A holds both documents. Immutable once
+# results exist.
+design: open_source
+protocol_version: 5
+seed: 0
+n_boot: 10000
+# R = mean frozen credit of the source / mean total effect, per dataset, 95% interval
+primary: {setting: swap, credit: frozen, scale: prob, channel: reason}
+decision: {low: 0.5, high: 0.8, over: 1.2, blind: 0.2}
+n_full: {musique: 1369, hotpotqa: 1500}
+gate: {min_te: 0.10, max_half_width: 0.10}
+n_checks: 500  # questions of `small`, the first ones of the main runs
+checks: [small, substituted]
+trios:
+  main_open: [Qwen/Qwen2.5-7B-Instruct, ibm-granite/granite-3.1-8b-instruct, allenai/OLMo-2-1124-7B-Instruct]
+  small_open: [Qwen/Qwen2.5-1.5B-Instruct, HuggingFaceTB/SmolLM2-1.7B-Instruct, ibm-granite/granite-3.1-2b-instruct]
+defaults: {trio: main_open, load: 4bit, question_set: evaluation, n: 0, template: main, batch_size: 16, max_new_tokens: 80}
+runs:
+  p009_pilot_musique_perm0: {group: pilot, dataset: musique, perm: 0, question_set: pilot}
+  p009_pilot_hotpotqa_perm0: {group: pilot, dataset: hotpotqa, perm: 0, question_set: pilot}
+  p009_pilot_musique_perm1: {group: pilot, dataset: musique, perm: 1, question_set: pilot}
+  p009_pilot_hotpotqa_perm1: {group: pilot, dataset: hotpotqa, perm: 1, question_set: pilot}
+  p009_pilot_musique_perm2: {group: pilot, dataset: musique, perm: 2, question_set: pilot}
+  p009_pilot_hotpotqa_perm2: {group: pilot, dataset: hotpotqa, perm: 2, question_set: pilot}
+  p009_main_musique_perm0: {group: main, dataset: musique, perm: 0}
+  p009_main_hotpotqa_perm0: {group: main, dataset: hotpotqa, perm: 0, n: 1500}
+  p009_main_musique_perm1: {group: main, dataset: musique, perm: 1}
+  p009_main_hotpotqa_perm1: {group: main, dataset: hotpotqa, perm: 1, n: 1500}
+  p009_main_musique_perm2: {group: main, dataset: musique, perm: 2}
+  p009_main_hotpotqa_perm2: {group: main, dataset: hotpotqa, perm: 2, n: 1500}
+  p009_small_musique_perm0: {group: small, dataset: musique, perm: 0, trio: small_open, load: none, n: 500}
+  p009_small_hotpotqa_perm0: {group: small, dataset: hotpotqa, perm: 0, trio: small_open, load: none, n: 500}
+  p009_small_musique_perm1: {group: small, dataset: musique, perm: 1, trio: small_open, load: none, n: 500}
+  p009_small_hotpotqa_perm1: {group: small, dataset: hotpotqa, perm: 1, trio: small_open, load: none, n: 500}
+  p009_small_musique_perm2: {group: small, dataset: musique, perm: 2, trio: small_open, load: none, n: 500}
+  p009_small_hotpotqa_perm2: {group: small, dataset: hotpotqa, perm: 2, trio: small_open, load: none, n: 500}
+  p009_substituted_musique_perm0: {group: substituted, dataset: musique, perm: 0, question_set: substituted}
+  p009_substituted_musique_perm1: {group: substituted, dataset: musique, perm: 1, question_set: substituted}
+  p009_substituted_musique_perm2: {group: substituted, dataset: musique, perm: 2, question_set: substituted}

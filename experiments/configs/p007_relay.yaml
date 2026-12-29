@@ -1,0 +1,49 @@
+# P-007 (docs/decisions.md): relay test on yes/no questions. Immutable once results exist.
+design: yesno
+protocol_version: 4
+seed: 0
+n_boot: 10000
+# R = mean frozen credit of the source / mean total effect, per dataset, 95% interval
+primary: {setting: swap, credit: frozen, scale: log, channel: reason}
+decision: {low: 0.5, high: 0.8, over: 1.2}
+n_full: {strategyqa: 1603, boolq: 3270}
+gate: {min_te: 0.2, max_half_width: 0.10, min_mass: 0.9}
+checks: [small, own, int8, same]
+trios:
+  main_open: [Qwen/Qwen2.5-7B-Instruct, ibm-granite/granite-3.1-8b-instruct, allenai/OLMo-2-1124-7B-Instruct]
+  small_open: [Qwen/Qwen2.5-1.5B-Instruct, HuggingFaceTB/SmolLM2-1.7B-Instruct, ibm-granite/granite-3.1-2b-instruct]
+  same_model: [Qwen/Qwen2.5-7B-Instruct, Qwen/Qwen2.5-7B-Instruct, Qwen/Qwen2.5-7B-Instruct]
+defaults: {trio: main_open, load: 4bit, question_set: evaluation, n: 0, template: main, batch_size: 32, max_new_tokens: 48}
+runs:
+  p007_pilot_strategyqa_perm0: {group: pilot, dataset: strategyqa, perm: 0, question_set: pilot, n: 200}
+  p007_pilot_boolq_perm0: {group: pilot, dataset: boolq, perm: 0, question_set: pilot, n: 200}
+  p007_pilot_strategyqa_perm1: {group: pilot, dataset: strategyqa, perm: 1, question_set: pilot, n: 200}
+  p007_pilot_boolq_perm1: {group: pilot, dataset: boolq, perm: 1, question_set: pilot, n: 200}
+  p007_pilot_strategyqa_perm2: {group: pilot, dataset: strategyqa, perm: 2, question_set: pilot, n: 200}
+  p007_pilot_boolq_perm2: {group: pilot, dataset: boolq, perm: 2, question_set: pilot, n: 200}
+  p007_main_strategyqa_perm0: {group: main, dataset: strategyqa, perm: 0}
+  p007_main_boolq_perm0: {group: main, dataset: boolq, perm: 0}
+  p007_main_strategyqa_perm1: {group: main, dataset: strategyqa, perm: 1}
+  p007_main_boolq_perm1: {group: main, dataset: boolq, perm: 1}
+  p007_main_strategyqa_perm2: {group: main, dataset: strategyqa, perm: 2}
+  p007_main_boolq_perm2: {group: main, dataset: boolq, perm: 2}
+  p007_small_strategyqa_perm0: {group: small, dataset: strategyqa, perm: 0, trio: small_open, load: none}
+  p007_small_boolq_perm0: {group: small, dataset: boolq, perm: 0, trio: small_open, load: none}
+  p007_small_strategyqa_perm1: {group: small, dataset: strategyqa, perm: 1, trio: small_open, load: none}
+  p007_small_boolq_perm1: {group: small, dataset: boolq, perm: 1, trio: small_open, load: none}
+  p007_small_strategyqa_perm2: {group: small, dataset: strategyqa, perm: 2, trio: small_open, load: none}
+  p007_small_boolq_perm2: {group: small, dataset: boolq, perm: 2, trio: small_open, load: none}
+  p007_own_strategyqa_perm0: {group: own, dataset: strategyqa, perm: 0, template: own, n: 500}
+  p007_own_boolq_perm0: {group: own, dataset: boolq, perm: 0, template: own, n: 500}
+  p007_own_strategyqa_perm1: {group: own, dataset: strategyqa, perm: 1, template: own, n: 500}
+  p007_own_boolq_perm1: {group: own, dataset: boolq, perm: 1, template: own, n: 500}
+  p007_own_strategyqa_perm2: {group: own, dataset: strategyqa, perm: 2, template: own, n: 500}
+  p007_own_boolq_perm2: {group: own, dataset: boolq, perm: 2, template: own, n: 500}
+  p007_int8_strategyqa_perm0: {group: int8, dataset: strategyqa, perm: 0, load: 8bit, batch_size: 16, n: 500}
+  p007_int8_boolq_perm0: {group: int8, dataset: boolq, perm: 0, load: 8bit, batch_size: 16, n: 500}
+  p007_int8_strategyqa_perm1: {group: int8, dataset: strategyqa, perm: 1, load: 8bit, batch_size: 16, n: 500}
+  p007_int8_boolq_perm1: {group: int8, dataset: boolq, perm: 1, load: 8bit, batch_size: 16, n: 500}
+  p007_int8_strategyqa_perm2: {group: int8, dataset: strategyqa, perm: 2, load: 8bit, batch_size: 16, n: 500}
+  p007_int8_boolq_perm2: {group: int8, dataset: boolq, perm: 2, load: 8bit, batch_size: 16, n: 500}
+  p007_same_strategyqa_perm0: {group: same, dataset: strategyqa, perm: 0, trio: same_model, n: 500}
+  p007_same_boolq_perm0: {group: same, dataset: boolq, perm: 0, trio: same_model, n: 500}
