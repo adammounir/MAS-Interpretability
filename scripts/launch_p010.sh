@@ -12,7 +12,7 @@ export EXPECT_COMMIT="$(git rev-parse HEAD)"
 mkdir -p logs
 for f in p010y p010o; do
     CONFIG="experiments/configs/${f}_frozen.yaml"
-    mapfile -t RUNS < <(grep -oE "^  ${f}_main_[a-z]+_perm[0-9]+" "$CONFIG")
+    mapfile -t RUNS < <(grep -oE "^  ${f}_main_[a-z]+_perm[0-9]+" "$CONFIG" | tr -d " ")
     # shellcheck disable=SC2086
     if [ "$1" = smoke ]; then
         SMOKE_N=8 RESULTS_DIR="$SMOKE_DIR" sbatch $NIGHT -t 00:40:00 -J "${f}_smoke" \

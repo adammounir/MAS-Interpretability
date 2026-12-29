@@ -26,7 +26,9 @@
 - *Who makes the decision? Auditing an agentic LLM pipeline for illicit cryptocurrency transaction monitoring.* arXiv:2611.29829, 2026 (causation, interventional Shapley and mediation in one pipeline).
 - *Explaining the reasoning of large language models using attribution graphs* (CAGE). arXiv:2512.15663, 2025 (credit composed along paths inside one model).
 - *LaunderBench: A controlled diagnostic of provenance use and handoffs in LLM research agents.* arXiv:2611.38579, 2026 (shared origin vs independent sources; tests answers, not credit).
-- Gao et al. *Copies or sources? Measuring how LLM aggregators count restated evidence in multi-agent systems.* arXiv:2610.06192, 2026 (how much an aggregator weighs repetitions against independent sources; to read in full before writing).
+- Gao et al. *Copies or sources? Measuring how LLM aggregators count restated evidence in multi-agent systems.* arXiv:2610.06192, 2026 (how much an aggregator weighs repetitions against independent sources). Read on 2026-12-29: **dangerous neighbour**, aggregators overcount restated evidence; it measures the belief of the aggregator, not the credit given to a source.
+- Cui et al. *Efficient leave-one-out approximation in LLM multi-agent debate based on introspection* (IntrospecLOO). arXiv:2505.22192, 2025. Removes an agent but keeps the messages it influenced: the kind of credit that our test targets.
+- Chen et al. *The trace is the state: Unbiased credit assignment for LLM agent teams.* arXiv:2603.06859, 2026 (credit of each message by counterfactual re-execution; abstract only read).
 - Guo, Long, Zhang. *BLADE: Auditing information use for failure attribution in LLM multi-agent systems.* arXiv:2610.18780, 2026.
 - Triantafyllou et al. *Agent-specific effects.* ICML 2024 (effects through other agents in multi-agent MDPs).
 
@@ -48,6 +50,9 @@
 - Geva et al. *Did Aristotle use a laptop?* (StrategyQA). TACL 2021.
 - Clark et al. *BoolQ: Exploring the surprising difficulty of natural yes/no questions.* NAACL 2019.
 - Nie et al. *Adversarial NLI.* ACL 2020.
+
+## Computing
+- Fix, Vialle, Hellequin, Mercier, Mercier, Tavernier. *Feedback from a data center for education at CentraleSupélec engineering school.* IPDPSW 2022. doi:10.1109/IPDPSW55747.2022.00065 (to cite for the use of the DCE).
 
 ## Causal background
 - Wright. *Correlation and causation.* Journal of Agricultural Research, 1921 (path tracing).

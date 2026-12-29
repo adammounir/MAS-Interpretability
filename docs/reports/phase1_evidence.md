@@ -1,0 +1,56 @@
+# Phase 1 - Evidence register
+
+What the paper may claim, and where each number comes from. Numbers are copied from the files named here; if they disagree, the file is right. Definitions: `docs/method.md`. Rules fixed before each run, full results and corrections: `docs/decisions.md`. Result files are not in git; they are archived with the SHA-256 of every file (see *Data*). Status on 2026-12-29: P-010 is running, P-011 (other models) and P-012 (real debate) are not started.
+
+## Claims
+Intervals: 95%, bootstrap over questions, for the models and role assignments that were run. Order of the four datasets: StrategyQA, BoolQ, MuSiQue, HotpotQA.
+
+| # | Claim, as it may be written | Numbers | Kind | Source |
+|---|---|---|---|---|
+| C1 | With answer-only 7-8B agents, the interaction graph does not change the accuracy of the vote (complete graph minus no exchange, round 2) | -0.001 [-0.006, 0.003], 4873 questions, 3 role assignments | Pre-registered (P-006). "Within +-1 point" is a margin chosen afterwards | S1 |
+| C2 | With 1.5-2B models the same contrast is positive, but answers drift without any exchange and shift towards Yes | 0.022 [0.014, 0.030] | Exploratory | S1 |
+| C3 | When a relay repeats a source, the frozen credit returns only part of the source's total effect | R = 0.542 [0.505, 0.580], 0.598 [0.582, 0.615], 0.330 [0.310, 0.350], 0.394 [0.373, 0.415] | Pre-registered, primary (P-007, P-009). H1 (R < 0.5) is **not** supported on yes/no, supported on open answers | S2, S3 |
+| C4 | On average the frozen credit does not reflect the extra total effect that a source gains by being relayed, compared with a second reader of the same document | Q = -0.057 [-0.165, 0.033], 0.034 [-0.002, 0.068], -0.072 [-0.108, -0.039], -0.007 [-0.038, 0.023] | Pre-registered, secondary | S2, S3 |
+| C5 | The relay is visible in the text, but the credit ignores it | Win of word overlap 0.626, 0.676, 0.786, 0.740; win of the credit 0.495, 0.509, 0.474, 0.496 | Post hoc, rule fixed before the calculation (step 0) | S4, S5 |
+| C6 | Deletion credits the source even less than swap | R = 0.054, 0.143, 0.012, 0.021 | Pre-registered check | S2, S3 |
+
+## What must be written next to them
+- **C3.** Same verdict in every robustness check on MuSiQue only. R per rotation goes from 0.155 to 0.671. If C simply adds two identical messages, R = 0.5 in log-odds: a value near 0.5 is plain repetition, not a defect.
+- **C4.** The total effects differ by construction (`B_ind` never reads A); the finding is that the credit does not move. It holds in 9 of 12 role assignments. Exceptions: StrategyQA rotations 0 and 1 (*in between*) and MuSiQue rotation 1 (-0.231 [-0.337, -0.140], less credit to the relayed source). Measured under swap; deletion is in P-010.
+- **C5.** The overlap is a modest signal on yes/no questions and is not visible with the `own` wording, nor in rotation 1 of StrategyQA and BoolQ.
+- **All.** One trio of models and a pipeline A -> B -> C, not a debate. B nearly copies A.
+- **Not claimed.** Specific to *different* agents (mixed minus same model includes 0); "the effect goes mainly through B"; a cause for the gap between yes/no and open answers; H2 (P-010); H3 (not tested, out of scope).
+- **Negative results to report.** C1; H1 on yes/no; P-008, whose gate failed (HotpotQA: TE 0.041 [-0.00002, 0.083]); `composed_loo`, which does not recover the effect (0.011, 0.042 on open answers); composed Shapley, worse than the frozen credit per question on yes/no.
+
+## Data
+Paths from the repository root on the cluster. `*` : also on the author's computer.
+
+| # | Files | Made by | Experiment, commit |
+|---|---|---|---|
+| S1 | `results/reports/phase1_2026-12-08/{stats,stats_small}.json` *, from `results/p006_report_data/` *; raw `results/p006_*` (38 runs) | `analysis.py`, `gen_tables.py`, `make_figures.py` in the same folder; runs by `notebooks/debate_phase1_cluster.ipynb` | P-006, 18e9b3b |
+| S2 | `results/p007/analysis/p007_{main,small,own,int8,same}/summary.json`, `p007_report.json`; raw `results/p007/<run>/cells/` | `scripts/run_relay.py`, `scripts/analyze_relay.py`, `experiments/configs/p007_full.yaml` | P-007, b1c596d |
+| S3 | `results/p009/analysis/p009_{main,small,substituted}/summary.json`, `p009_report.json`; raw `results/p009/<run>/cells/` | same scripts, `experiments/configs/p009_source.yaml` | P-009, b1c596d |
+| S4, S5 | `results/{p007,p009}/analysis/posthoc_step0/summary.json` | `scripts/analyze_relay_posthoc.py` | Step 0, 0cc0df6 |
+| S6 | `results/p007/analysis/p007_pilot/gate.json`, `results/p009/analysis/p009_pilot/gate.json`, `results/p008/` | `scripts/analyze_relay.py --gate` | Pilots |
+| S7 | `results/{p010y,p010o}/analysis/p010/summary.json`; raw `results/{p010y,p010o}/<run>/cells/` | `scripts/analyze_relay_more.py`, `experiments/configs/p010{y,o}_frozen.yaml` | P-010, running |
+| S8 | `results/pilot_v3*`, `results/hf_main_open_*` | the notebook | P-001 to P-006 pilots |
+
+- **In every relay run folder:** `config.resolved.json` (models, prompts hash, seed), `items.jsonl` (questions and documents), `cells/*.jsonl` (every message and every reading of C, per question), `run_meta.<job>.json` (commit, versions, GPU). Any figure can be redrawn from these without a GPU.
+- **Archives:** `scripts/archive_results.sh` writes `~/archives/<name>.tar.gz` and `<name>.sha256` on the cluster. Results are never deleted or overwritten.
+- **Datasets:** StrategyQA, BoolQ, MuSiQue, HotpotQA; references in `docs/related_work.md`, sampling in the configs.
+
+## Figures planned for the paper
+| Figure | Shows | From |
+|---|---|---|
+| F1 | The setting: A, relay B, second reader `B_ind`, decision C | drawing |
+| F2 | R per dataset with its interval, rotations as small marks, line at 0.5 | S2, S3 |
+| F3 | Extra total effect against extra credit, relay minus second reader (dTE and dF) | S2, S3 |
+| F4 | Win of the overlap and win of the credit, line at 0.5 | S4, S5 |
+| F5 | Q in each role assignment, band [-0.2, 0.2], exceptions visible | S4, S5, then P-011 |
+| F6 | R under swap and deletion, against a pure copy | S2, S3, S7 |
+| F7 | Error of the frozen, composed and pass-all credits | S7 |
+| Appendix | H0: accuracy per graph and round; checks; pilots | S1, S2, S3, S6 |
+
+## To acknowledge or cite
+- Cluster: the DCE asks users to cite Fix et al., *Feedback from a data center for education at CentraleSupélec engineering school*, IPDPSW 2022, doi 10.1109/IPDPSW55747.2022.00065.
+- Models: Qwen2.5-7B, Granite-3.1-8B, OLMo-2-7B (`main_open`); Qwen2.5-1.5B, SmolLM2-1.7B, Granite-3.1-2B (`small_open`).
