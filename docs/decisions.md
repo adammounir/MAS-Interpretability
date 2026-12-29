@@ -295,6 +295,30 @@ Two internal reviews of the method and statistics, one from the point of view of
 - **Limits.** The questions were already analysed: confirmatory for the unseen cells only. One trio.
 - **Cost.** About 8 to 9 GPU-h (0.2 s per cell, question and rotation). A test on 8 questions comes first.
 
+### P-010 - Results (read 2026-12-29, jobs 230811 to 230836, commit 0323b8c, rules unchanged)
+Swap and deletion in log-odds (yes/no) or probability (open answers), 3 role assignments pooled, 95% intervals. Files: `results/{p010y,p010o}/analysis/p010/summary.json`.
+
+| | StrategyQA | BoolQ | MuSiQue | HotpotQA |
+|---|---|---|---|---|
+| Drift between readings, share of TE | 0.000 | 0.001 [0.000, 0.003] | 0.000 | 0.000 |
+| Q, swap (seen before) | -0.057 [-0.165, 0.033] | 0.046 [-0.020, 0.106] | -0.078 [-0.118, -0.039] | -0.010 [-0.046, 0.024] |
+| **H-a: Q, deletion** | -0.357 [-0.472, -0.266] | -0.184 [-0.244, -0.132] | -0.036 [-0.056, -0.017] | -0.002 [-0.021, 0.016] |
+| Verdict | wrong way | in between | does not separate | does not separate |
+| R of a word-for-word copy, swap | 0.287 [0.236, 0.333] | 0.463 [0.434, 0.491] | 0.362 [0.338, 0.385] | 0.382 [0.357, 0.407] |
+| **H-b: R minus copy, swap** | 0.255 [0.216, 0.302] | 0.139 [0.115, 0.166] | -0.026 [-0.040, -0.013] | -0.004 [-0.017, 0.009] |
+| Verdict | more than a copy | more than a copy | repetition explains it | repetition explains it |
+| **H2** (six conditions) | not supported | not supported | not supported | not supported |
+| Mean error in arm B, share of TE: frozen | -0.946 | -0.849 | -0.987 | -0.977 |
+| the same, `composed_shapley` | -0.273 [-0.359, -0.193] | -0.036 [-0.083, 0.016] | 0.069 [0.047, 0.091] | 0.069 [0.048, 0.092] |
+| Mean error in arm `Bb`: frozen | -0.356 [-0.420, -0.295] | -0.262 [-0.308, -0.219] | -0.024 [-0.041, -0.009] | -0.018 [-0.035, 0.000] |
+| the same, `composed_shapley` | 0.224 [0.119, 0.318] | 0.536 [0.475, 0.598] | 1.010 [0.983, 1.036] | 0.957 [0.930, 0.985] |
+
+- **The new readings can be used:** the drift is inside the +-0.05 margin on the four datasets.
+- **H-a.** On open answers the finding covers swap and deletion. On yes/no the rule says *swap only*: under deletion the credit does move, but against the relayed source. Its total effect rises (dTE 1.297 and 2.777) while its credit falls (dF -0.463 and -0.512). No dataset has a deletion credit that follows the total effect.
+- **H-b.** On open answers a relay is credited like a pure copy: the loss is that of repetition. On yes/no the source keeps more credit than with a copy, so repetition alone does not give the value of R there. On the probability scale this difference is smaller (0.060 and 0.079) and the verdicts become *repetition explains it* and *unclear*: the yes/no verdict depends on the scale.
+- **H2.** `composed_shapley` is nearly right on average in arm B on three datasets, and fails on all four when the relay holds the document itself (`Bb`): it gives A credit for what B already knew. Per question, the composed credit beats the frozen one in arm B on open answers only, and on no dataset in arm `Bb`. So the composed credit does not tell a relay from an informed agent, and H2 is reported as a negative result.
+- **Per role assignment.** Q under deletion: StrategyQA -0.441, -0.534, -0.140; BoolQ -0.268, -0.219, -0.072; MuSiQue -0.016, -0.108, 0.022; HotpotQA 0.005, -0.046, 0.034. No interval reaches 0.2.
+
 ### P-011 - Do the results hold for other model trios? (written 2026-12-29, before any download or run; P-010 is running and unread)
 - **Reason.** Every interval so far is over questions, for three role assignments of one trio. Q was outside the margin in one of them. Nothing can be said about models in general.
 - **Families.** Qwen2.5-7B, Mistral-7B-v0.3, Granite-3.1-8B, Falcon3-7B, OLMo-2-7B, Yi-1.5-9B, Apertus-8B, GLM-4-9B (instruction-tuned, no licence to accept, no custom code), in this order. Five are new.
@@ -321,6 +345,17 @@ Two internal reviews of the method and statistics, one from the point of view of
 - **Cost.** About 9 GPU-h.
 - **Hardware.** P-011 and P-012 may run on RTX 5080 or RTX 3080 nodes (recorded per run), because all their measures are new; P-010 stays on RTX 5080. A first submission (jobs 230848 to 230966) was cancelled: some nodes have a GTX 1080 Ti that torch does not support, and the pilots stopped while loading the first model, before any measure.
 - **Order.** P-011 and P-012 are submitted together, without waiting for P-010, so none of them can be adapted to the results of another.
+
+### P-012 - Gate (read 2026-12-29, jobs 230972 to 230979, commit 86eda12, rules unchanged)
+100 pilot questions per dataset, first role assignment. Total effect of A in the relay arm; threshold 0.2 log-odds or 0.10 probability, interval above 0.
+
+| | StrategyQA | BoolQ | MuSiQue | HotpotQA |
+|---|---|---|---|---|
+| Total effect | 0.22 [-0.07, 0.53] | 0.46 [-0.04, 0.98] | 0.06 [0.01, 0.12] | 0.14 [0.08, 0.19] |
+| Gate | refused | refused | refused | **passed** |
+
+- Every other check passes on the four datasets (no empty message, at most 2% cut, Yes/No mass 1.0). The three refusals are about the effect of A only; the jobs marked FAILED are refused gates, not errors.
+- **Consequence:** the full run is made on HotpotQA alone. "Holds in a debate" can then be said for one dataset at most, and the three refusals are reported next to it. With 100 questions, the yes/no intervals do not show that A has no effect, only that it is not established.
 
 ### P-013 - The debate read by a silent judge (written 2026-12-29, before any of its runs; P-012 is submitted and unchanged)
 - **Reason.** A code test of P-012 on 24 pilot questions of StrategyQA and MuSiQue (jobs 231095, 231096, RTX 2080 Ti, kept apart from the results) gave a total effect of A close to zero in the relay arm: 0.12 [-0.59, 1.00] log-odds and 0.016 [-0.10, 0.13] probability. The messages show C, and often A itself, staying with the opening answers of the others. No frozen credit, R or Q was computed. A source without effect leaves nothing to attribute, so the gate of P-012 may stop it. P-012 is not changed and its gate decides; a stop is reported as a result.
