@@ -319,4 +319,5 @@ Two internal reviews of the method and statistics, one from the point of view of
 - **Analysis.** Bootstrap over evidence texts, the 3 role assignments of a question kept together.
 - **Limits.** One trio, two rounds of discussion, a fixed graph, one measured agent (no vote).
 - **Cost.** About 9 GPU-h.
+- **Hardware.** P-011 and P-012 may run on RTX 5080 or RTX 3080 nodes (recorded per run), because all their measures are new; P-010 stays on RTX 5080. A first submission (jobs 230848 to 230966) was cancelled: some nodes have a GTX 1080 Ti that torch does not support, and the pilots stopped while loading the first model, before any measure.
 - **Order.** P-011 and P-012 are submitted together, without waiting for P-010, so none of them can be adapted to the results of another.

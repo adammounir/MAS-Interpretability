@@ -12,8 +12,28 @@
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --output=logs/%x-%j.out
+#SBATCH --open-mode=append
+#SBATCH --requeue
 set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-$(pwd)}"
+# Some `sh` nodes have a GPU that this torch build does not support: go back in the queue, elsewhere.
+case "${2:-}" in
+run | pilot | prepare)
+    GPU="$(nvidia-smi --query-gpu=name --format=csv,noheader || true)"
+    if [[ "$GPU" != *"RTX 50"* && "$GPU" != *"RTX 30"* && -n "${SLURM_JOB_ID:-}" ]]; then
+        BAD="$(scontrol show job "$SLURM_JOB_ID" | sed -n 's/.*ExcNodeList=//p' | grep -v null || true)"
+        echo "$(hostname -s): '$GPU' is not supported, back to the queue"
+        trap '' TERM CONT
+        scontrol requeue "$SLURM_JOB_ID"
+        for _ in $(seq 20); do  # refused while the job still counts as running
+            scontrol update jobid="$SLURM_JOB_ID" excnodelist="${BAD:+$BAD,}$(hostname -s)" && break
+            sleep 1
+        done
+        sleep 120
+        exit 1
+    fi
+    ;;
+esac
 set -a
 # shellcheck disable=SC1091
 . ./.env

@@ -7,7 +7,8 @@
 # DRY_RUN=1 prints the commands. If one submission fails, the jobs of this call are cancelled.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-OPTS="${OPTS:--p gpu_inter,gpu_prod_night -C dani}"
+# sh12, sh15, sh16: GPU not supported by torch; run_relay.sbatch leaves any other such node by itself
+OPTS="${OPTS:--p gpu_inter,gpu_prod_night,gpu_prod_long -C dani|sh --exclude=sh12,sh15,sh16}"
 DRY="${DRY_RUN:-0}"
 [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "uncommitted changes: stop" >&2; exit 1; }
 grep -q '^MASINTERP_4BIT=' .env || { echo ".env: MASINTERP_4BIT is missing" >&2; exit 1; }
