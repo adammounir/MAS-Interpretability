@@ -233,9 +233,32 @@ def _more(design: Design, name: str, doc: str) -> Design:
     )  # fmt: skip
 
 
+def _trio(design: Design, name: str, doc: str) -> Design:
+    """P-011: the cells needed for R and Q, swap and deletion. Prompts unchanged."""
+    return Design(
+        name, design.protocol_version, design.mode,
+        cells=(
+            Cell("A", 1, doc=doc),
+            Cell("A0", 1),
+            Cell("B", 2, ("A",)),
+            Cell("B0", 2, ("A0",)),
+            Cell("B_solo", 2),
+            Cell("B_ind", 2, doc=doc),
+            *finals(("A", "B"), ("A0", "B"), ("A", "B0"), ("A0", "B0"), ("A", "B_ind"),
+                    ("A0", "B_ind"), (), ("A",), ("B",), ("B_solo",), ("B_ind",)),
+        ),
+        channels=("reason",),
+        templates={"main": design.templates["main"]},
+    )  # fmt: skip
+
+
+YESNO_TRIO = _trio(YESNO, "yesno_trio", "evidence")
+OPEN_TRIO = _trio(OPEN_SOURCE, "open_trio", "both")
 YESNO_MORE = _more(YESNO, "yesno_more", "evidence")
 OPEN_MORE = _more(OPEN_SOURCE, "open_more", "both")
-DESIGNS = {d.name: d for d in (YESNO, OPEN, OPEN_SOURCE, YESNO_MORE, OPEN_MORE)}
+DESIGNS = {
+    d.name: d for d in (YESNO, OPEN, OPEN_SOURCE, YESNO_MORE, OPEN_MORE, YESNO_TRIO, OPEN_TRIO)
+}
 
 
 def read_jsonl(path: Path) -> list[Row]:
@@ -247,6 +270,7 @@ class Backend(Protocol):
     meta: dict[str, Any]
 
     def render(self, messages: list[dict[str, str]]) -> str: ...
+    def join(self, prompt: str, text: str) -> str: ...
     def score(self, texts: Sequence[str]) -> list[tuple[float, float]]: ...
     def logprob(self, pairs: Sequence[tuple[str, str]]) -> list[float]: ...
     def generate_line(
@@ -305,15 +329,33 @@ def _run_cell(
         ):
             row["logp"] = lp
         return rows
-    if design.mode == "yesno":
+    word_only = channel == "answer"
+    final = cell.kind == "final"
+    return answer(design.mode, prompts, items, final, backend, max_new_tokens, word_only)
+
+
+def answer(
+    mode: str,
+    prompts: list[str],
+    items: Sequence[Item],
+    final: bool,
+    backend: Backend,
+    max_new_tokens: int,
+    word_only: bool = False,
+) -> list[Row]:
+    """One reading per question. Yes/no: log-odds, then a reason unless `final` or `word_only`.
+    Open answers: a message, or log P(target) and the short answer if `final`."""
+    rows: list[Row] = [{"qid": it.qid} for it in items]
+    if mode == "yesno":
         for row, (lo, mass) in zip(rows, backend.score(prompts), strict=True):
             row |= {"logodds": lo, "mass": mass}
-        if cell.kind == "final" or channel == "answer":
+        if final or word_only:
             return rows
         prompts = [
-            p + ("Yes." if r["logodds"] > 0 else "No.") for p, r in zip(prompts, rows, strict=True)
+            backend.join(p, "Yes." if r["logodds"] > 0 else "No.")
+            for p, r in zip(prompts, rows, strict=True)
         ]
-    elif cell.kind == "final":
+    elif final:
         pairs = [(p, it.target) for p, it in zip(prompts, items, strict=True)]
         for row, lp in zip(rows, backend.logprob(pairs), strict=True):
             row["logp"] = lp

@@ -17,6 +17,7 @@ from typing import Any
 
 import yaml
 
+from masinterp.debate import DEBATES, run_debate
 from masinterp.llm.hf import HFBackend
 from masinterp.relay import DESIGNS, import_cells, run_relay
 from masinterp.tasks import load_items
@@ -24,6 +25,21 @@ from masinterp.tasks import load_items
 
 def git(*args: str) -> str:
     return subprocess.run(["git", *args], capture_output=True, text=True).stdout.strip()
+
+
+def choose_models(cfg: dict[str, Any], run: dict[str, Any], results: Path) -> list[str] | None:
+    """Models of A, B, D, C (relay designs) or of agents 1, 2, 3 (debates). None: P-011 has fewer
+    trios than planned because a family failed its preflight."""
+    if "trio_index" in run:  # P-011: each family once in every role
+        fam = json.loads((results / "families.json").read_text())["passed"]
+        k, n = run["trio_index"], len(fam)
+        if k >= n:
+            return None
+        a, b, c = (fam[(k + step) % n] for step in cfg["trio_steps"])
+        return [a, b, a, c]
+    trio = cfg["trios"][run["trio"]]
+    m = [trio[(k + run["perm"]) % 3] for k in range(3)]
+    return m if cfg["design"] in DEBATES else [m[0], m[1], m[0], m[2]]
 
 
 def main() -> None:
@@ -37,7 +53,7 @@ def main() -> None:
     if os.environ.get("EXPECT_COMMIT", commit) != commit:
         raise SystemExit(f"submitted for {os.environ['EXPECT_COMMIT']}, the checkout is {commit}")
     cfg = yaml.safe_load(a.config.read_text())
-    design = DESIGNS[cfg["design"]]
+    design = (DESIGNS | DEBATES)[cfg["design"]]
     if cfg["protocol_version"] != design.protocol_version:
         raise SystemExit(
             f"config protocol {cfg['protocol_version']}, code {design.protocol_version}"
@@ -45,9 +61,10 @@ def main() -> None:
     run = {**cfg["defaults"], **cfg["runs"][a.run]}
     if a.n is not None:
         run["n"] = a.n
-    trio = cfg["trios"][run["trio"]]
-    m = [trio[(k + run["perm"]) % 3] for k in range(3)]
-    models = [m[0], m[1], m[0], m[2]]  # A, B, D, C: the second relay uses the model of A
+    models = choose_models(cfg, run, a.results)
+    if models is None:
+        print(f"{a.run}: no such trio, a family failed its preflight")
+        return
     items, source = load_items(run["dataset"], run["question_set"], run["n"], cfg["seed"])
     resolved = {
         "run": a.run, **run, "models": models, "seed": cfg["seed"], "source": source,
@@ -98,10 +115,16 @@ def main() -> None:
         return backend
 
     save_meta()
-    run_relay(
-        design, items, models, make_backend, out / "cells", run["template"],
-        run["max_new_tokens"], lambda x: print(x, flush=True),
-    )  # fmt: skip
+    if cfg["design"] in DEBATES:
+        run_debate(
+            design, items, models, make_backend, out / "cells", run["max_new_tokens"],
+            lambda x: print(x, flush=True),
+        )  # fmt: skip
+    else:
+        run_relay(
+            design, items, models, make_backend, out / "cells", run["template"],
+            run["max_new_tokens"], lambda x: print(x, flush=True),
+        )  # fmt: skip
     save_meta()
     (out / "DONE").write_text(commit + "\n")
     print(f"done in {meta['seconds']} s")

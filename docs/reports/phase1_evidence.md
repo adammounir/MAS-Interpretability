@@ -1,6 +1,6 @@
 # Phase 1 - Evidence register
 
-What the paper may claim, and where each number comes from. Numbers are copied from the files named here; if they disagree, the file is right. Definitions: `docs/method.md`. Rules fixed before each run, full results and corrections: `docs/decisions.md`. Result files are not in git; they are archived with the SHA-256 of every file (see *Data*). Status on 2026-12-29: P-010 is running, P-011 (other models) and P-012 (real debate) are not started.
+What the paper may claim, and where each number comes from. Numbers are copied from the files named here; if they disagree, the file is right. Definitions: `docs/method.md`. Rules fixed before each run, full results and corrections: `docs/decisions.md`. Result files are not in git; they are archived with the SHA-256 of every file (see *Data*). Status on 2026-12-29: P-010 is running, P-011 (other models) and P-012 (real debate) are pre-registered and submitted.
 
 ## Claims
 Intervals: 95%, bootstrap over questions, for the models and role assignments that were run. Order of the four datasets: StrategyQA, BoolQ, MuSiQue, HotpotQA.

@@ -1,0 +1,41 @@
+# P-011 (docs/decisions.md): R and Q over model trios, each family once in every role. Immutable once results exist.
+design: yesno_trio
+protocol_version: 4
+seed: 0
+n_boot: 10000
+decision: {low: 0.5, high: 0.8, over: 1.2, blind: 0.2}
+families:  # fixed order; trio k = families k, k+1, k+3 (modulo their number) as A, B, C
+  - Qwen/Qwen2.5-7B-Instruct
+  - mistralai/Mistral-7B-Instruct-v0.3
+  - ibm-granite/granite-3.1-8b-instruct
+  - tiiuae/Falcon3-7B-Instruct
+  - allenai/OLMo-2-1124-7B-Instruct
+  - 01-ai/Yi-1.5-9B-Chat
+  - swiss-ai/Apertus-8B-Instruct-2509
+  - zai-org/glm-4-9b-chat-hf
+new_families: [mistralai/Mistral-7B-Instruct-v0.3, tiiuae/Falcon3-7B-Instruct, 01-ai/Yi-1.5-9B-Chat, swiss-ai/Apertus-8B-Instruct-2509, zai-org/glm-4-9b-chat-hf]
+trio_steps: [0, 1, 3]
+min_families: 6
+preflight:
+  n: 100
+  batch_size: 16
+  max_new_tokens: {yesno: 48, open: 80}
+  rule: {min_mass: 0.9, max_empty: 0.05, max_cut: 0.10, min_correct_yesno: 0.65, min_correct_open: 0.5, min_own_answer_p: 0.2, max_copy_difference: 0.25}
+defaults: {group: main, load: 4bit, question_set: evaluation, template: main, batch_size: 32, max_new_tokens: 48}
+runs:
+  p011y_strategyqa_trio0: {group: main, dataset: strategyqa, trio_index: 0, n: 1000}
+  p011y_boolq_trio0: {group: main, dataset: boolq, trio_index: 0, n: 500}
+  p011y_strategyqa_trio1: {group: main, dataset: strategyqa, trio_index: 1, n: 1000}
+  p011y_boolq_trio1: {group: main, dataset: boolq, trio_index: 1, n: 500}
+  p011y_strategyqa_trio2: {group: main, dataset: strategyqa, trio_index: 2, n: 1000}
+  p011y_boolq_trio2: {group: main, dataset: boolq, trio_index: 2, n: 500}
+  p011y_strategyqa_trio3: {group: main, dataset: strategyqa, trio_index: 3, n: 1000}
+  p011y_boolq_trio3: {group: main, dataset: boolq, trio_index: 3, n: 500}
+  p011y_strategyqa_trio4: {group: main, dataset: strategyqa, trio_index: 4, n: 1000}
+  p011y_boolq_trio4: {group: main, dataset: boolq, trio_index: 4, n: 500}
+  p011y_strategyqa_trio5: {group: main, dataset: strategyqa, trio_index: 5, n: 1000}
+  p011y_boolq_trio5: {group: main, dataset: boolq, trio_index: 5, n: 500}
+  p011y_strategyqa_trio6: {group: main, dataset: strategyqa, trio_index: 6, n: 1000}
+  p011y_boolq_trio6: {group: main, dataset: boolq, trio_index: 6, n: 500}
+  p011y_strategyqa_trio7: {group: main, dataset: strategyqa, trio_index: 7, n: 1000}
+  p011y_boolq_trio7: {group: main, dataset: boolq, trio_index: 7, n: 500}

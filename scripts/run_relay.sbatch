@@ -2,7 +2,10 @@
 # One P-007 / P-008 step as a SLURM job, from the repository root:
 #   sbatch [options] scripts/run_relay.sbatch <config> run <run name> [more run names]
 #   sbatch [options] scripts/run_relay.sbatch <config> analyze <arguments of analyze_relay.py>
-#   sbatch [options] scripts/run_relay.sbatch <config> posthoc | analyze_more
+#   sbatch [options] scripts/run_relay.sbatch <config> posthoc | analyze_more | analyze_trios
+#   sbatch [options] scripts/run_relay.sbatch <config> prepare <model> | select   (P-011)
+#   sbatch [options] scripts/run_relay.sbatch <config> pilot <run name>           (P-012: run, then gate)
+#   sbatch [options] scripts/run_relay.sbatch - archive <name> <folders of results/>
 # SMOKE_N=8 RESULTS_DIR=<other folder>: a test on the first 8 questions, never in results/.
 # Paths come from .env (MASINTERP_VENV, HF_HOME), as in run_notebook.sbatch. Finished cells are kept, so
 # submitting again resumes. No token is needed: everything is read offline.
@@ -31,6 +34,24 @@ elif [ "$MODE" = posthoc ]; then
     python -m scripts.analyze_relay_posthoc --config "$CONFIG" --results "$RESULTS"
 elif [ "$MODE" = analyze_more ]; then
     python -m scripts.analyze_relay_more --config "$CONFIG" --results "$RESULTS"
+elif [ "$MODE" = analyze_trios ]; then
+    python -m scripts.analyze_trios --config "$CONFIG" --results "$RESULTS"
+elif [ "$MODE" = select ]; then
+    python scripts/prepare_model.py --config "$CONFIG" --results "$RESULTS" --select
+elif [ "$MODE" = prepare ]; then
+    # the only step that downloads; the original weights stay on the node's local disk
+    unset HF_HUB_OFFLINE TRANSFORMERS_OFFLINE
+    export TMPDIR="${TMPDIR:-/tmp/$USER-$SLURM_JOB_ID}"
+    mkdir -p "$TMPDIR"
+    trap 'rm -rf "$TMPDIR/hf_new" "$TMPDIR/xet"' EXIT
+    export HF_XET_CACHE="$TMPDIR/xet"
+    df -h "$TMPDIR" | tail -1
+    python scripts/prepare_model.py --config "$CONFIG" --results "$RESULTS" --model "$1"
+elif [ "$MODE" = archive ]; then
+    bash scripts/archive_results.sh "$@"
+elif [ "$MODE" = pilot ]; then
+    [ -f "$RESULTS/$1/DONE" ] || python scripts/run_relay.py --config "$CONFIG" --results "$RESULTS" --run "$1"
+    python -m scripts.analyze_trios --config "$CONFIG" --results "$RESULTS" --gate "$1"
 else
     nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
     for RUN in "$@"; do

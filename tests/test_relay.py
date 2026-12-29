@@ -60,6 +60,9 @@ class YesNoMock:
     def render(self, messages):
         return messages[-1]["content"]
 
+    def join(self, prompt, text):
+        return prompt + text
+
     def _one(self, text):
         if "Evidence:" in text:
             return 4.0 if "says yes" in text else -4.0
