@@ -17,11 +17,14 @@ from masinterp.metrics.stats import cluster_bootstrap, verdict
 from masinterp.relay import (
     DESIGNS,
     OPEN,
+    OPEN_MORE,
     OPEN_SOURCE,
     YESNO,
+    YESNO_MORE,
     Cell,
     Item,
     build_messages,
+    import_cells,
     run_relay,
 )
 from masinterp.relay_analysis import (
@@ -32,6 +35,8 @@ from masinterp.relay_analysis import (
     summarize,
     swap_effects,
 )
+from masinterp.relay_more import summary as summary_more
+from masinterp.relay_more import verdicts
 from masinterp.relay_posthoc import paired_win, visibility
 from masinterp.tasks import _hotpot_records, _musique_records, open_items
 from scripts.analyze_relay import analyze, contrast_verdict, report
@@ -277,6 +282,70 @@ def test_posthoc_step0(tmp_path):
     assert res["prob"]["pooled"]["visibility"] == "too_few_pairs"  # no pair of different texts
 
 
+KEYS = ("models", "dataset", "question_set", "seed", "template", "load", "batch_size",
+        "max_new_tokens")  # fmt: skip
+
+
+def test_p010_imports_the_messages_and_reads_them_again(tmp_path):
+    src, new = tmp_path / "src", tmp_path / "new"
+    _open_source_run(src, AdditiveOpenMock())
+    same = {k: k for k in KEYS} | {"protocol_version": 5}
+    cfg = json.loads((src / "config.resolved.json").read_text()) | same
+    (src / "config.resolved.json").write_text(json.dumps(cfg))
+    (src / "DONE").write_text("x")
+    text = "".join(x + "\n" for x in (src / "items.jsonl").read_text().split("\n")[:25])
+    items = [Item(**json.loads(x)) for x in text.split("\n") if x]
+    resolved = same | {"design": "open_more"}
+    with pytest.raises(SystemExit, match="load"):
+        import_cells(src, resolved | {"load": "8bit"}, text, new / "cells")
+    with pytest.raises(SystemExit, match="other questions"):
+        import_cells(src, resolved, text.replace("Q3?", "Q4?"), new / "cells")
+    record = import_cells(src, resolved, text, new / "cells")
+    assert len(record["cells"]) == len(OPEN_SOURCE.cells)
+
+    calls = []
+
+    class Counting(AdditiveOpenMock):
+        def generate_line(self, texts, max_new_tokens):
+            calls.append(len(texts))
+            return super().generate_line(texts, max_new_tokens)
+
+    _write_run(new, OPEN_MORE, items)
+    run_relay(OPEN_MORE, items, list("abac"), lambda _: Counting(), new / "cells",
+              log=lambda _: None)  # fmt: skip
+    assert len(calls) == 1 + 8  # Bb, then the eight new readings of C: nothing saved is redone
+    assert load_run(new, "reason")[2]["A_copy"] == load_run(new, "reason")[2]["A"]
+
+    s = summary_more([new], "logit", 50, 0)
+    assert s["ratios"]["R.swap"]["value"] == pytest.approx(0.5)
+    assert s["ratios"]["R_minus_copy.swap"]["value"] == pytest.approx(0.0)
+    assert s["ratios"]["Q.deletion"]["value"] == pytest.approx(0.0)
+    assert s["means"]["b.te"]["mean"] == pytest.approx(4.0)
+    assert s["means"]["bb.te"]["mean"] == pytest.approx(2.0)  # B answers without A
+    assert s["ratios"]["error.b.pass_all_shapley"]["value"] == pytest.approx(0.0)
+    assert s["ratios"]["error.bb.pass_all_shapley"]["value"] == pytest.approx(0.5)  # too much
+    d = yaml.safe_load((ROOT / "experiments/configs/p010o_frozen.yaml").read_text())["decision"]
+    got = verdicts(s, d)
+    assert got["readings_agree"] and got["Q_deletion"] == "does_not_separate"
+    assert got["copy_swap"] == "repetition_explains_it"
+
+
+def test_copies_keep_their_own_speaker_number():
+    seen = []
+
+    class Spy(YesNoMock):
+        def render(self, messages):
+            seen.append(messages[-1]["content"])
+            return seen[-1]
+
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as t:
+        run_relay(YESNO_MORE, ITEMS[:1], list("abac"), lambda _: Spy((1.0, 1.0)), Path(t),
+                  log=lambda _: None)  # fmt: skip
+    assert any("- Agent 1: No. because.\n- Agent 2: No. because." in x for x in seen)
+
+
 def test_visibility_rule():
     x = paired_win(np.array([1.0, 0.0, 2.0]), np.array([0.0, 0.0, 3.0]))
     assert x.tolist() == [1.0, 0.5, 0.0]
@@ -376,12 +445,15 @@ def test_cluster_bootstrap_resamples_whole_clusters():
     assert est[0] == 0.5 and many.std() == pytest.approx(0.05, abs=0.005)
 
 
-@pytest.mark.parametrize("name", ["p007_relay", "p007_full", "p008_open", "p009_source"])
+@pytest.mark.parametrize(
+    "name", ["p007_relay", "p007_full", "p008_open", "p009_source", "p010y_frozen", "p010o_frozen"]
+)
 def test_configs(name):
     cfg = yaml.safe_load((ROOT / f"experiments/configs/{name}.yaml").read_text())
     design = DESIGNS[cfg["design"]]
     assert cfg["protocol_version"] == design.protocol_version
-    pilot = set() if name == "p007_full" else {"pilot"}  # its pilots are in p007_relay
+    # the pilots of p007_full are in p007_relay; P-010 reads finished runs
+    pilot = set() if name == "p007_full" or name.startswith("p010") else {"pilot"}
     assert {"main", *pilot, *cfg["checks"]} == {r["group"] for r in cfg["runs"].values()}
     for run in cfg["runs"].values():
         run = {**cfg["defaults"], **run}

@@ -18,7 +18,7 @@ from typing import Any
 import yaml
 
 from masinterp.llm.hf import HFBackend
-from masinterp.relay import DESIGNS, run_relay
+from masinterp.relay import DESIGNS, import_cells, run_relay
 from masinterp.tasks import load_items
 
 
@@ -66,6 +66,11 @@ def main() -> None:
             raise SystemExit(f"{path}: this run exists with other questions, prompts or settings")
         path.write_text(content)
 
+    imported = None
+    if "import_run" in run:
+        source = Path(cfg["import_results"]) / run["import_run"]
+        imported = import_cells(source, resolved, text["items.jsonl"], out / "cells")
+
     import torch
     import transformers
 
@@ -79,6 +84,7 @@ def main() -> None:
         "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else platform.machine(),
         "job": job,
         "backends": [],
+        "imported": imported,
     }
 
     def save_meta() -> None:  # written at the start and at every model load: kept if the job dies

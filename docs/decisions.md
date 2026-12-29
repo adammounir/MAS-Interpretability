@@ -264,3 +264,32 @@ Two internal reviews of the method and statistics, one from the point of view of
 - **Q in each rotation.** Rule of the amendment of P-007, per rotation and without each rotation. The central claim is written for "each role assignment" only if all three rotations *do not separate*; otherwise the exceptions are named. If a rotation's estimate is outside [-0.2, 0.2], the claim is narrowed before any new GPU run.
 - **Described, no rule.** Correctness, length, truncation and similarity of B and `B_ind`; Q on pairs whose texts mostly differ; Q on the other scales and in the checks; deletion estimates `composed_shapley`, `pass_all_shapley` and their errors.
 - **In `same`** (one model in every role) A and `B_ind` get the same prompt, so `B_ind` copies A by construction: its overlap win is not interpretable.
+
+### Step 0 - Results (2026-12-29, jobs 230759 and 230760, commit 0cc0df6, rules unchanged)
+| Main runs, 95% intervals | StrategyQA | BoolQ | MuSiQue | HotpotQA |
+|---|---|---|---|---|
+| Win of the word overlap with A | 0.626 [0.611, 0.640] | 0.676 [0.666, 0.686] | 0.786 [0.774, 0.799] | 0.740 [0.727, 0.752] |
+| Win of the frozen credit | 0.495 [0.481, 0.509] | 0.509 [0.499, 0.519] | 0.474 [0.460, 0.489] | 0.496 [0.483, 0.509] |
+| Same, pairs whose texts differ | 0.495 [0.480, 0.509] | 0.510 [0.499, 0.519] | 0.475 [0.460, 0.489] | 0.496 [0.482, 0.510] |
+| **Reading** | available but ignored | available but ignored | available but ignored | available but ignored |
+| Q, rotation 0 | -0.113 [-0.212, -0.028] | 0.051 [0.005, 0.096] | -0.015 [-0.045, 0.013] | -0.014 [-0.041, 0.012] |
+| Q, rotation 1 | -0.145 [-0.623, 0.137] | 0.025 [-0.056, 0.098] | **-0.231 [-0.337, -0.140]** | -0.058 [-0.150, 0.027] |
+| Q, rotation 2 | 0.062 [-0.046, 0.155] | 0.029 [-0.018, 0.074] | -0.002 [-0.074, 0.063] | 0.054 [-0.006, 0.109] |
+
+- **The claim is narrowed.** *Does not separate* holds in 9 of 12 role assignments. StrategyQA rotations 0 and 1 are *in between* (estimate inside the margin, interval not). MuSiQue rotation 1 has its estimate outside the margin: the relayed source gets **less** credit than next to a second reader, although its total effect is larger. The claim is not written for "each role assignment".
+- **What holds in all 12** (noticed after the results): the upper bound of Q is at most 0.155, so in no main assignment does the frozen credit rise by more than about 16% of the extra total effect.
+- **Visibility per rotation.** Available but ignored in 10 of 12; not visible with word overlap in rotation 1 of StrategyQA and of BoolQ. The overlap is a modest signal on yes/no questions.
+- **Checks, primary scale.** `small_open`: available but ignored on all four, Q 0.115 [0.030, 0.195], 0.142 [0.059, 0.219] (*in between*), -0.052 [-0.095, -0.011], -0.040 [-0.087, 0.003]. `substituted`: available but ignored, Q 0.041 [-0.056, 0.128]. `own` ("use your own words"): not visible, and Q not testable (StrategyQA) or in between (BoolQ, -0.276 [-0.968, 0.030]). 8-bit: Q in between on StrategyQA (-0.263 [-0.763, 0.010]), does not separate on BoolQ (0.013 [-0.143, 0.143]).
+- **Are the two arms alike?** Correct: B 0.808 / 0.808 / 0.731 / 0.738, `B_ind` 0.828 / 0.833 / 0.763 / 0.762, so the second reader is 2 to 3 points better. Same text in 1.7% / 3.1% / 4.0% / 8.0% of pairs only. Where the texts mostly differ, Q is -0.214 [-0.524, -0.015] (StrategyQA) and 0.002 [-0.083, 0.076] (BoolQ); too few pairs on MuSiQue (276) and HotpotQA (104).
+- **Deletion estimates.** `composed_shapley` returns 0.727 / 0.953 / 1.063 / 1.076 of the total effect, `pass_all_shapley` 0.716 / 0.959 / 1.064 / 1.079: the local share is close to 1, so composing is nearly the same as giving the relay's whole credit to the source. Mean per-question error against the frozen credit: lower on open answers (0.077 vs 0.434; 0.070 vs 0.387), higher on yes/no (4.157 vs 3.175; 4.773 vs 4.499).
+
+### P-010 - The missing readings, the copy benchmark and H2 (written 2026-12-29, before any of these runs)
+- **Reason.** Q exists under swap only; plain repetition was never measured; H2 was only explored where B has nothing of its own.
+- **Setting.** `experiments/configs/p010y_frozen.yaml` (StrategyQA 1603, BoolQ 1000) and `p010o_frozen.yaml` (MuSiQue 1000, HotpotQA 1000): first questions, models, rotations and prompts of the main runs. Saved messages are imported after a check of the questions, models, prompts and loading; the SHA-256 of each source file is stored. Prompts unchanged, so the protocol version is unchanged.
+- **New cells.** C on `B_ind` alone; word-for-word copies of A and A0 under the relay's number; C on A + B read again; `Bb`, a relay that reads A **and** holds the document.
+- **Readings alike.** The mean difference between the new and saved readings of A + B, in units of the total effect, must have its interval inside [-0.05, 0.05]. Otherwise every reading of C is made again before anything is concluded.
+- **H-a.** Q under deletion, same rule as Q under swap (margin 0.2). *Does not separate*: the finding covers both perturbation credits. Anything else: swap only.
+- **H-b.** R minus the share of a pure copy, swap: *repetition explains it* if the interval is inside [-0.1, 0.1]; *less* or *more than a copy* if entirely outside; *unclear* otherwise.
+- **H2, confirmatory for `Bb`.** `composed_shapley`, deletion, in the arms B and `Bb`: mean error inside +-20% of the total effect of arm B, and per-question absolute error below that of the frozen credit and of `pass_all_shapley` (intervals of the paired differences below 0). Supported on a dataset only if all six conditions hold. **Already known from step 0:** in arm B the composed estimate is worse than the frozen credit on both yes/no datasets and close to `pass_all_shapley` everywhere, so full support is unlikely. The open question is `Bb`, where giving the whole credit of the relay to A should be too much.
+- **Limits.** The questions were already analysed: confirmatory for the unseen cells only. One trio.
+- **Cost.** About 8 to 9 GPU-h (0.2 s per cell, question and rotation). A test on 8 questions comes first.

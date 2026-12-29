@@ -28,8 +28,9 @@ Row = dict[str, Any]
 
 @dataclass(frozen=True)
 class Cell:
-    """`kind`: "message" (read by later agents), "final" (reading of C) or "relogp" (log-probability
-    of the message `of`, written again under this cell's input)."""
+    """`kind`: "message" (read by later agents), "final" (reading of C), "relogp" (log-probability
+    of the message `of`, written again under this cell's input) or "copy" (the message `of`, word
+    for word, under the number of this cell's position; no model call)."""
 
     name: str
     position: int  # 1 = A, 2 = B, 3 = D, 4 = C
@@ -210,7 +211,31 @@ OPEN_SOURCE = Design(
     channels=("reason",),
     templates=OPEN.templates,
 )  # fmt: skip
-DESIGNS = {d.name: d for d in (YESNO, OPEN, OPEN_SOURCE)}
+
+
+def _more(design: Design, name: str, doc: str) -> Design:
+    """P-010: the cells of a finished run, imported as they are, and new ones. Prompts unchanged."""
+    return Design(
+        name, design.protocol_version, design.mode,
+        cells=(
+            *design.cells,
+            Cell("A_copy", 2, kind="copy", of="A"),  # pure repetition, under the relay's number
+            Cell("A0_copy", 2, kind="copy", of="A0"),
+            Cell("Bb", 2, ("A",), doc=doc),  # reads A and holds the document; without A: B_ind
+            Cell("Bb~A", 2, ("A",), doc=doc, kind="relogp", of="Bb"),
+            Cell("Bb~", 2, (), doc=doc, kind="relogp", of="Bb"),
+            *finals(("B_ind",), ("A", "A_copy"), ("A0", "A_copy"), ("A0", "A0_copy"), ("A_copy",),
+                    ("A", "Bb"), ("Bb",)),
+            Cell("C|A+B.again", 4, ("A", "B"), kind="final"),  # are saved and new readings alike?
+        ),
+        channels=("reason",),
+        templates=design.templates,
+    )  # fmt: skip
+
+
+YESNO_MORE = _more(YESNO, "yesno_more", "evidence")
+OPEN_MORE = _more(OPEN_SOURCE, "open_more", "both")
+DESIGNS = {d.name: d for d in (YESNO, OPEN, OPEN_SOURCE, YESNO_MORE, OPEN_MORE)}
 
 
 def read_jsonl(path: Path) -> list[Row]:
@@ -303,6 +328,38 @@ def cell_path(folder: Path, channel: str, name: str) -> Path:
     return folder / f"{channel}__{name.replace('|', '_').replace('~', '-given-')}.jsonl"
 
 
+def import_cells(source: Path, resolved: Mapping[str, Any], items_text: str, out: Path) -> dict:
+    """Copies the finished cells of `source` into `out` (P-010), first questions only, and returns
+    what was read. Refused unless questions, models, prompts and loading are those of this run."""
+    cfg = json.loads((source / "config.resolved.json").read_text())
+    old, new = DESIGNS[cfg["design"]], DESIGNS[resolved["design"]]
+    if not (source / "DONE").exists() or old.sha256() != cfg["design_sha256"]:
+        raise SystemExit(f"{source}: not finished, or made by another design")
+    for k in ("models", "dataset", "question_set", "seed", "template", "load", "batch_size",
+              "max_new_tokens", "protocol_version"):  # fmt: skip
+        if cfg[k] != resolved[k]:
+            raise SystemExit(f"{source}: {k} is {cfg[k]!r} there and {resolved[k]!r} here")
+    n = items_text.count("\n")
+    if (source / "items.jsonl").read_text().split("\n")[:n] != items_text.split("\n")[:n]:
+        raise SystemExit(f"{source}: other questions")
+    if old.templates != new.templates or not set(old.cells) <= set(new.cells):
+        raise SystemExit(f"{source}: its prompts or cells are not part of {new.name}")
+    out.mkdir(parents=True, exist_ok=True)
+    record: dict[str, Any] = {"source": str(source), "design_sha256": cfg["design_sha256"]}
+    record["cells"] = {}
+    for channel in new.channels:
+        for cell in old.cells:
+            path = cell_path(source / "cells", channel, cell.name)
+            text = path.read_text()
+            record["cells"][path.name] = hashlib.sha256(text.encode()).hexdigest()
+            kept = "".join(x + "\n" for x in text.split("\n")[:n])
+            target = cell_path(out, channel, cell.name)
+            if target.exists() and target.read_text() != kept:
+                raise SystemExit(f"{target}: differs from {path}")
+            target.write_text(kept)
+    return record
+
+
 def run_relay(
     design: Design,
     items: Sequence[Item],
@@ -328,13 +385,16 @@ def run_relay(
                     if [r["qid"] for r in rows] != qids:
                         raise RuntimeError(f"{path}: other questions than this run")
                 else:
-                    if backend is None:
-                        backend = make_backend(models[pos - 1])
                     t0 = time.time()
-                    rows = _run_cell(
-                        design, cell, channel, items, done[channel], backend,
-                        design.templates[template], max_new_tokens,
-                    )  # fmt: skip
+                    if cell.kind == "copy":
+                        rows = done[channel][cell.of]
+                    else:
+                        if backend is None:
+                            backend = make_backend(models[pos - 1])
+                        rows = _run_cell(
+                            design, cell, channel, items, done[channel], backend,
+                            design.templates[template], max_new_tokens,
+                        )  # fmt: skip
                     tmp = path.with_suffix(".tmp")
                     tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))
                     tmp.rename(path)
