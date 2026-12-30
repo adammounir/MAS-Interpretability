@@ -1,0 +1,7 @@
+# P-015 (docs/decisions.md): analysis of the runs of p015_{y,o}_{rotation,trio}.yaml. Immutable once results exist.
+seed: 0
+n_boot: 10000
+decision: {bias: 0.2, blind: 0.2, high: 0.8, drift: 0.05}
+configs:
+  rotation: {yesno: p015_y_rotation.yaml, open: p015_o_rotation.yaml}
+  trio: {yesno: p015_y_trio.yaml, open: p015_o_trio.yaml}

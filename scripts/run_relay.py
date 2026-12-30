@@ -17,9 +17,10 @@ from typing import Any
 
 import yaml
 
+from masinterp.coupled import half, reading_gap
 from masinterp.debate import DEBATES, run_debate
 from masinterp.llm.hf import HFBackend
-from masinterp.relay import DESIGNS, import_cells, run_relay
+from masinterp.relay import COUPLED, DESIGNS, import_cells, run_relay
 from masinterp.tasks import load_items
 
 
@@ -31,7 +32,8 @@ def choose_models(cfg: dict[str, Any], run: dict[str, Any], results: Path) -> li
     """Models of A, B, D, C (relay designs) or of agents 1, 2, 3 (debates). None: P-011 has fewer
     trios than planned because a family failed its preflight."""
     if "trio_index" in run:  # P-011: each family once in every role
-        fam = json.loads((results / "families.json").read_text())["passed"]
+        chosen = Path(cfg.get("families_from", results)) / "families.json"
+        fam = json.loads(chosen.read_text())["passed"]
         k, n = run["trio_index"], len(fam)
         if k >= n:
             return None
@@ -66,6 +68,8 @@ def main() -> None:
         print(f"{a.run}: no such trio, a family failed its preflight")
         return
     items, source = load_items(run["dataset"], run["question_set"], run["n"], cfg["seed"])
+    if run.get("half"):  # P-015: only the questions that were never used to choose the method
+        items = [it for it in items if half(it.qid) == run["half"]]
     resolved = {
         "run": a.run, **run, "models": models, "seed": cfg["seed"], "source": source,
         "design": design.name, "design_sha256": design.sha256(),
@@ -126,6 +130,11 @@ def main() -> None:
             run["max_new_tokens"], lambda x: print(x, flush=True),
         )  # fmt: skip
     save_meta()
+    if design in COUPLED:
+        gap, limit = reading_gap(out / "cells", design.mode)
+        print(f"{a.run}: mean difference with the saved reading {gap:.4f}")
+        if a.n and gap > limit:
+            raise SystemExit("test failed: the saved readings are not found again")
     (out / "DONE").write_text(commit + "\n")
     print(f"done in {meta['seconds']} s")
 

@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
@@ -29,8 +30,10 @@ Row = dict[str, Any]
 @dataclass(frozen=True)
 class Cell:
     """`kind`: "message" (read by later agents), "final" (reading of C), "relogp" (log-probability
-    of the message `of`, written again under this cell's input) or "copy" (the message `of`, word
-    for word, under the number of this cell's position; no model call)."""
+    of the message `of`, written again under this cell's input), "copy" (the message `of`, word
+    for word, under the number of this cell's position; no model call) or "bare" (P-015: only the
+    answer that this input leads to, without a reason, and for open answers the log-probability of
+    the answer given in `of`)."""
 
     name: str
     position: int  # 1 = A, 2 = B, 3 = D, 4 = C
@@ -252,12 +255,51 @@ def _trio(design: Design, name: str, doc: str) -> Design:
     )  # fmt: skip
 
 
+REREAD = "C|A+B.p015"
+
+
+def _coupled(design: Design, name: str, doc: str) -> Design:
+    """P-015: the cells of a finished run, imported as they are, and those that the coupled credit
+    needs: the answer that B gives without A, and C reading it. Prompts unchanged."""
+    have = {c.name for c in design.cells}
+    new = [
+        Cell("Bb", 2, ("A",), doc=doc),
+        Cell("B~A", 2, ("A",), kind="relogp", of="B"),
+        Cell("B~", 2, (), kind="relogp", of="B"),
+        Cell("Bb~A", 2, ("A",), doc=doc, kind="relogp", of="Bb"),
+        Cell("Bb~", 2, (), doc=doc, kind="relogp", of="Bb"),
+        Cell("Bans", 2, (), kind="bare", of="B"),  # A deleted
+        Cell("Bans0", 2, ("A0",), kind="bare", of="B"),  # A swapped
+        Cell("Bbans", 2, (), doc=doc, kind="bare", of="Bb"),  # A deleted, B holds the document
+    ]
+    if design.mode == "open":  # yes/no: the log-odds saved with B and Bb already say it
+        new += [
+            Cell("Bans_A", 2, ("A",), kind="bare", of="B"),
+            Cell("Bbans_A", 2, ("A",), doc=doc, kind="bare", of="Bb"),
+        ]
+    new += finals(("A", "Bb"), ("Bb",), ("A0",), ("Bans",), ("A0", "Bans0"), ("Bbans",))
+    new.append(Cell(REREAD, 4, ("A", "B"), kind="final"))  # are saved and new readings alike?
+    return Design(
+        name, design.protocol_version, design.mode,
+        cells=(*design.cells, *(c for c in new if c.name not in have)),
+        channels=("reason",),
+        templates=design.templates,
+    )  # fmt: skip
+
+
 YESNO_TRIO = _trio(YESNO, "yesno_trio", "evidence")
 OPEN_TRIO = _trio(OPEN_SOURCE, "open_trio", "both")
 YESNO_MORE = _more(YESNO, "yesno_more", "evidence")
 OPEN_MORE = _more(OPEN_SOURCE, "open_more", "both")
+COUPLED = (
+    _coupled(YESNO_MORE, "yesno_coupled", "evidence"),
+    _coupled(OPEN_MORE, "open_coupled", "both"),
+    _coupled(YESNO_TRIO, "yesno_trio_coupled", "evidence"),
+    _coupled(OPEN_TRIO, "open_trio_coupled", "both"),
+)
 DESIGNS = {
-    d.name: d for d in (YESNO, OPEN, OPEN_SOURCE, YESNO_MORE, OPEN_MORE, YESNO_TRIO, OPEN_TRIO)
+    d.name: d
+    for d in (YESNO, OPEN, OPEN_SOURCE, YESNO_MORE, OPEN_MORE, YESNO_TRIO, OPEN_TRIO, *COUPLED)
 }
 
 
@@ -306,6 +348,33 @@ def message_text(row: Mapping[str, Any], channel: str) -> str:
     return f"{word} {row['text']}".strip() if channel == "reason" else word
 
 
+BARE = "Best answer:"  # how every message of the open designs is asked to end
+
+
+def given_answer(text: str) -> str:
+    """The answer that a message of the open designs ends with, "" if it gives none."""
+    found = re.findall(rf"{BARE}\s*(.*)", text, flags=re.IGNORECASE)
+    return found[-1].strip() if found else ""
+
+
+def _bare(
+    mode: str, prompts: list[str], items: Sequence[Item], messages: Sequence[str],
+    backend: Backend,
+) -> list[Row]:  # fmt: skip
+    rows: list[Row] = [{"qid": it.qid} for it in items]
+    if mode == "yesno":
+        for row, (lo, mass) in zip(rows, backend.score(prompts), strict=True):
+            row |= {"logodds": lo, "mass": mass, "text": ""}
+        return rows
+    prompts = [backend.join(p, BARE) for p in prompts]
+    pairs = [(p, " " + given_answer(m)) for p, m in zip(prompts, messages, strict=True)]
+    for row, lp in zip(rows, backend.logprob(pairs), strict=True):
+        row["logp"] = lp
+    for row, (text, cut) in zip(rows, backend.generate_line(prompts, 24), strict=True):
+        row |= {"text": f"{BARE} {text}", "truncated": cut}
+    return rows
+
+
 def _run_cell(
     design: Design,
     cell: Cell,
@@ -329,6 +398,9 @@ def _run_cell(
         ):
             row["logp"] = lp
         return rows
+    if cell.kind == "bare":
+        texts = [message_text(r, channel) for r in done[cell.of]]
+        return _bare(design.mode, prompts, items, texts, backend)
     word_only = channel == "answer"
     final = cell.kind == "final"
     return answer(design.mode, prompts, items, final, backend, max_new_tokens, word_only)
@@ -371,8 +443,8 @@ def cell_path(folder: Path, channel: str, name: str) -> Path:
 
 
 def import_cells(source: Path, resolved: Mapping[str, Any], items_text: str, out: Path) -> dict:
-    """Copies the finished cells of `source` into `out` (P-010), first questions only, and returns
-    what was read. Refused unless questions, models, prompts and loading are those of this run."""
+    """Copies the finished cells of `source` into `out` (P-010), for the questions of this run, and
+    returns what was read. Refused unless questions, models, prompts and loading are the same."""
     cfg = json.loads((source / "config.resolved.json").read_text())
     old, new = DESIGNS[cfg["design"]], DESIGNS[resolved["design"]]
     if not (source / "DONE").exists() or old.sha256() != cfg["design_sha256"]:
@@ -381,9 +453,11 @@ def import_cells(source: Path, resolved: Mapping[str, Any], items_text: str, out
               "max_new_tokens", "protocol_version"):  # fmt: skip
         if cfg[k] != resolved[k]:
             raise SystemExit(f"{source}: {k} is {cfg[k]!r} there and {resolved[k]!r} here")
-    n = items_text.count("\n")
-    if (source / "items.jsonl").read_text().split("\n")[:n] != items_text.split("\n")[:n]:
+    at = {x: k for k, x in enumerate((source / "items.jsonl").read_text().split("\n")) if x}
+    wanted = [x for x in items_text.split("\n") if x]
+    if not set(wanted) <= set(at):
         raise SystemExit(f"{source}: other questions")
+    rows = [at[x] for x in wanted]
     if old.templates != new.templates or not set(old.cells) <= set(new.cells):
         raise SystemExit(f"{source}: its prompts or cells are not part of {new.name}")
     out.mkdir(parents=True, exist_ok=True)
@@ -394,7 +468,8 @@ def import_cells(source: Path, resolved: Mapping[str, Any], items_text: str, out
             path = cell_path(source / "cells", channel, cell.name)
             text = path.read_text()
             record["cells"][path.name] = hashlib.sha256(text.encode()).hexdigest()
-            kept = "".join(x + "\n" for x in text.split("\n")[:n])
+            lines = text.split("\n")
+            kept = "".join(lines[k] + "\n" for k in rows)
             target = cell_path(out, channel, cell.name)
             if target.exists() and target.read_text() != kept:
                 raise SystemExit(f"{target}: differs from {path}")

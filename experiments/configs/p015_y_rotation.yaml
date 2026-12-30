@@ -1,0 +1,16 @@
+# P-015 (docs/decisions.md): the credit that keeps B's message only if B gives the same answer without A.
+# Rotations of main_open: the cells of P-010 are imported and checked. Immutable once results exist.
+design: yesno_coupled
+protocol_version: 4
+seed: 0
+import_results: results/p010y
+trios:
+  main_open: [Qwen/Qwen2.5-7B-Instruct, ibm-granite/granite-3.1-8b-instruct, allenai/OLMo-2-1124-7B-Instruct]
+defaults: {group: rotation, trio: main_open, load: 4bit, question_set: evaluation, template: main, batch_size: 32, max_new_tokens: 48}
+runs:
+  p015_strategyqa_perm0: {dataset: strategyqa, perm: 0, n: 1603, import_run: p010y_main_strategyqa_perm0}
+  p015_strategyqa_perm1: {dataset: strategyqa, perm: 1, n: 1603, import_run: p010y_main_strategyqa_perm1}
+  p015_strategyqa_perm2: {dataset: strategyqa, perm: 2, n: 1603, import_run: p010y_main_strategyqa_perm2}
+  p015_boolq_perm0: {dataset: boolq, perm: 0, n: 1000, import_run: p010y_main_boolq_perm0}
+  p015_boolq_perm1: {dataset: boolq, perm: 1, n: 1000, import_run: p010y_main_boolq_perm1}
+  p015_boolq_perm2: {dataset: boolq, perm: 2, n: 1000, import_run: p010y_main_boolq_perm2}

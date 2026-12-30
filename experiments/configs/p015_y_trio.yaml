@@ -1,0 +1,27 @@
+# P-015 (docs/decisions.md): the credit that keeps B's message only if B gives the same answer without A.
+# The 8 trios of P-011, imported and checked; only questions never used to choose the method (`half`).
+# Immutable once results exist.
+design: yesno_trio_coupled
+protocol_version: 4
+seed: 0
+import_results: results/p011
+families_from: results/p011
+trio_steps: [0, 1, 3]
+defaults: {group: trio, half: held_out, load: 4bit, question_set: evaluation, template: main, batch_size: 32, max_new_tokens: 48}
+runs:
+  p015_strategyqa_trio0: {dataset: strategyqa, trio_index: 0, n: 500, import_run: p011y_strategyqa_trio0}
+  p015_strategyqa_trio1: {dataset: strategyqa, trio_index: 1, n: 500, import_run: p011y_strategyqa_trio1}
+  p015_strategyqa_trio2: {dataset: strategyqa, trio_index: 2, n: 500, import_run: p011y_strategyqa_trio2}
+  p015_strategyqa_trio3: {dataset: strategyqa, trio_index: 3, n: 500, import_run: p011y_strategyqa_trio3}
+  p015_strategyqa_trio4: {dataset: strategyqa, trio_index: 4, n: 500, import_run: p011y_strategyqa_trio4}
+  p015_strategyqa_trio5: {dataset: strategyqa, trio_index: 5, n: 500, import_run: p011y_strategyqa_trio5}
+  p015_strategyqa_trio6: {dataset: strategyqa, trio_index: 6, n: 500, import_run: p011y_strategyqa_trio6}
+  p015_strategyqa_trio7: {dataset: strategyqa, trio_index: 7, n: 500, import_run: p011y_strategyqa_trio7}
+  p015_boolq_trio0: {dataset: boolq, trio_index: 0, n: 500, import_run: p011y_boolq_trio0}
+  p015_boolq_trio1: {dataset: boolq, trio_index: 1, n: 500, import_run: p011y_boolq_trio1}
+  p015_boolq_trio2: {dataset: boolq, trio_index: 2, n: 500, import_run: p011y_boolq_trio2}
+  p015_boolq_trio3: {dataset: boolq, trio_index: 3, n: 500, import_run: p011y_boolq_trio3}
+  p015_boolq_trio4: {dataset: boolq, trio_index: 4, n: 500, import_run: p011y_boolq_trio4}
+  p015_boolq_trio5: {dataset: boolq, trio_index: 5, n: 500, import_run: p011y_boolq_trio5}
+  p015_boolq_trio6: {dataset: boolq, trio_index: 6, n: 500, import_run: p011y_boolq_trio6}
+  p015_boolq_trio7: {dataset: boolq, trio_index: 7, n: 500, import_run: p011y_boolq_trio7}
