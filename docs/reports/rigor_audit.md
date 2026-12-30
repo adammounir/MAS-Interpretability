@@ -69,7 +69,7 @@ OK = met; PART = met in part; NO = missing; (P-0xx) = the run that should settle
 |---|---|---|
 | Other wordings, new questions, cause | P-016 | Submitted |
 | Sampled messages, stability of the reference | P-017 | Submitted |
-| Consequence for a decision | P-016, step *choice* | Submitted; seen post hoc on P-007 / P-009 |
+| Consequence for a decision | P-016, step *choice* | Rule written; not part of the submitted jobs, to be run on their results; seen post hoc on P-007 / P-009 |
 | A repair | P-015 | Submitted |
 | Competing methods: recursive attribution, IntrospecLOO, FOLIA's ratio | To be designed after P-015 | Not started |
 | Larger models | 12 to 14B in 4-bit fit on 16 GB | Needs a decision: more than 20 GB to download |
