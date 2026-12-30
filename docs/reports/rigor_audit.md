@@ -68,7 +68,7 @@ OK = met; PART = met in part; NO = missing; (P-0xx) = the run that should settle
 Four datasets, all scales (yes/no: log-odds, probability; open: probability, log, logit), each rotation alone and the three together: 40 analyses, 2000 bootstrap draws each. They reuse the same data, so this is not 40 independent confirmations.
 - The extra total effect of the relay is above 0 in all 40.
 - The credit does not rise (upper bound of Q below 0.2) in 39 of 40, and in 10 of the 10 that use the three rotations. The exception is BoolQ, probability scale, rotation 0: Q = 0.157 [0.095, 0.216].
-- The two-sided reading (whole interval between -0.2 and 0.2) holds in 32 of 40, and in 10 of 10 with the three rotations. In the others Q may be *negative*: the credit is, if anything, lower in the relay arm. The one-sided claim is the robust one.
+- The two-sided reading (whole interval between -0.2 and 0.2) holds in 32 of 40, and in 10 of 10 with the three rotations. In seven of the other eight, the interval goes below -0.2: the credit may even be lower in the relay arm. The eighth is the BoolQ exception above. The one-sided claim is the robust one.
 - Deletion is absent: these runs have no cell where C reads the second reader alone.
 
 ## 5. What is missing, and what was launched
