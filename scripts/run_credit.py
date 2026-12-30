@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import platform
 import time
@@ -25,10 +26,14 @@ from masinterp.relay import DESIGNS, Item, build_messages, cell_path, message_te
 from masinterp.whitebox.credit import METHODS, CreditBackend, message_spans
 from scripts.run_relay import git
 
+MAX_GAP = {"yesno": 0.25, "open": 0.02}  # test only: mean |new - saved|, log-odds / probability
 
-def readings(source: Path, n: int, backend: Any) -> tuple[list[str], dict[str, list], dict, dict]:
+
+def readings(
+    source: Path, n: int, backend: Any
+) -> tuple[list[str], dict[str, list], dict, dict, str]:
     """Prompts of C in both arms, exactly as in the source run, with the place of each message; the
-    values saved there; the hash of the files read."""
+    values saved there; the hash of the files read; the mode."""
     cfg = json.loads((source / "config.resolved.json").read_text())
     design = DESIGNS[cfg["design"]]
     if not (source / "DONE").exists() or design.sha256() != cfg["design_sha256"]:
@@ -54,7 +59,7 @@ def readings(source: Path, n: int, backend: Any) -> tuple[list[str], dict[str, l
             target = "" if design.mode == "yesno" else item.target
             out[arm].append((prompt, tuple(message_spans(prompt, shown, template)), target))
     sha = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in files.values()}
-    return [it.qid for it in items], out, saved, sha
+    return [it.qid for it in items], out, saved, sha, design.mode
 
 
 def main() -> None:
@@ -86,7 +91,7 @@ def main() -> None:
 
     t0 = time.time()
     backend = CreditBackend(resolved["model"], resolved["load"], run["batch_size"])
-    qids, todo, saved, sha = readings(source, n, backend)
+    qids, todo, saved, sha, mode = readings(source, n, backend)
     job = os.environ.get("SLURM_JOB_ID") or f"local-{int(t0)}"
     meta = {
         "git_commit": commit,
@@ -111,12 +116,16 @@ def main() -> None:
         tmp = target.with_suffix(".tmp")
         tmp.write_text("".join(json.dumps(r) + "\n" for r in rows))
         tmp.rename(target)
-        gap = sum(abs(r["value"] - v) for r, v in zip(rows, saved[arm], strict=True)) / n
+        scale = (lambda x: x) if mode == "yesno" else math.exp
+        gap = sum(abs(scale(r["value"]) - scale(v)) for r, v in zip(rows, saved[arm], strict=True))
+        gap /= n
         print(
             f"{a.run} {arm:6s} {len(rows)} rows {time.time() - t1:6.1f} s, "
             f"mean difference with the saved reading {gap:.4f}",
             flush=True,
         )
+        if a.n and gap > MAX_GAP[mode]:
+            raise SystemExit(f"test failed: the saved readings are not found again ({gap:.4f})")
     meta["seconds"] = round(time.time() - t0, 1)
     if torch.cuda.is_available():
         meta["max_gpu_gb"] = round(torch.cuda.max_memory_allocated() / 1e9, 2)

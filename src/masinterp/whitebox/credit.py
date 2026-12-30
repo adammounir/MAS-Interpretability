@@ -20,6 +20,7 @@ from typing import Any
 from masinterp.llm.hf import HFBackend
 from masinterp.relay import Template
 
+ATTENTION = "sdpa_and_weights"
 METHODS = ("attention", "rollout", "grad_norm", "grad_input")
 Span = tuple[int, int]
 
@@ -43,6 +44,41 @@ def token_span(offsets: Sequence[Span], chars: Span) -> Span:
     return (hit[0], hit[-1] + 1) if hit else (0, 0)
 
 
+def show_attention(model: Any) -> None:
+    """Keep the model's sdpa attention, the one of every other run, and also return its weights.
+
+    The weights are computed beside it, softmax(scaling q k^T + mask) in float32 and without
+    gradient. The eager attention of transformers returns them too, but rounds q k^T to the dtype of
+    the model: in bf16 this changed the answers of Qwen2.5-7B (first test of P-014).
+    """
+    import torch
+    from transformers import AttentionInterface, AttentionMaskInterface
+    from transformers.integrations.sdpa_attention import sdpa_attention_forward
+    from transformers.masking_utils import sdpa_mask
+
+    def forward(
+        module: Any, query: Any, key: Any, value: Any, attention_mask: Any,
+        scaling: float | None = None, **kwargs: Any,
+    ) -> tuple[Any, Any]:  # fmt: skip
+        out, _ = sdpa_attention_forward(
+            module, query, key, value, attention_mask, scaling=scaling, **kwargs
+        )
+        with torch.no_grad():
+            q, k = query.detach().float(), key.detach().float()
+            k = k.repeat_interleave(q.shape[1] // k.shape[1], dim=1)
+            w = (q @ k.transpose(2, 3)) * (q.shape[-1] ** -0.5 if scaling is None else scaling)
+            mask = attention_mask
+            if mask is None:  # sdpa then uses its causal flag
+                mask = torch.ones(w.shape[-2:], dtype=torch.bool, device=w.device).tril()
+            if mask.dtype != torch.bool:
+                raise RuntimeError("a boolean attention mask is expected")
+            return out, w.masked_fill(~mask, torch.finfo(w.dtype).min).softmax(-1)
+
+    AttentionInterface.register(ATTENTION, forward)
+    AttentionMaskInterface.register(ATTENTION, sdpa_mask)
+    model.set_attn_implementation(ATTENTION)
+
+
 def attribute(
     model: Any,
     enc: Mapping[str, Any],
@@ -53,8 +89,8 @@ def attribute(
     """Values (batch,) and, per method, the credit of every input token (batch, tokens).
 
     `value` maps the last `keep` logits to one number per row; `reads` are the positions of each row
-    whose attention is used, counted from the start of the padded input. The model must use its
-    eager attention, the only one that returns the weights.
+    whose attention is used, counted from the start of the padded input. The model must return its
+    attention weights: see `show_attention`.
     """
     import torch
 
@@ -99,9 +135,9 @@ def attribute(
 class CreditBackend(HFBackend):
     def __init__(self, model_id: str, load: str = "none", batch_size: int = 8) -> None:
         super().__init__(model_id, load, batch_size)
-        self.model.set_attn_implementation("eager")
+        show_attention(self.model)
         self.model.requires_grad_(False)
-        self.meta["attention"] = "eager"
+        self.meta["attention"] = ATTENTION
 
     def credits(
         self, readings: Sequence[tuple[str, tuple[Span, ...], str]]

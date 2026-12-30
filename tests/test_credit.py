@@ -21,7 +21,7 @@ from masinterp.credit_analysis import (
 )
 from masinterp.relay import OPEN, OPEN_TRIO, YESNO, YESNO_TRIO, Item, build_messages, read_jsonl
 from masinterp.relay_analysis import load_run, value_function
-from masinterp.whitebox.credit import message_spans, token_span
+from masinterp.whitebox.credit import message_spans, show_attention, token_span
 from tests.test_relay import AdditiveOpenMock
 from tests.test_trios import ITEMS, Mock, run_relay, write
 
@@ -67,7 +67,7 @@ def _tiny(kind, dtype="float64"):
         )
     )  # fmt: skip
     model.eval().to(getattr(torch, dtype))
-    model.set_attn_implementation("eager")
+    show_attention(model)
     return torch, model.requires_grad_(False)
 
 
@@ -93,7 +93,11 @@ def test_scores_match_their_definitions(kind):
 
     enc = _enc(torch, [seq])
     v, s = attribute(model, enc, value, 1, [(6, 7)])
+    model.set_attn_implementation("eager")  # exact here (float64), the reference
     att = model(**enc, output_attentions=True).attentions
+    reference = float(value(model(**enc).logits))
+    show_attention(model)
+    assert float(v) == pytest.approx(reference, abs=1e-5)
     heads = [a[0].float().mean(0) for a in att]
     roll = torch.eye(7)
     for a in heads:
@@ -120,6 +124,17 @@ def test_scores_match_their_definitions(kind):
         dot = float((torch.tensor(g[i]) * x[0, i]).sum())
         assert float(s["grad_input"][0, i]) == pytest.approx(dot, rel=3e-3, abs=2e-3)
     assert float(v) == pytest.approx(f(x), abs=1e-5)
+
+
+def test_the_reading_is_the_one_of_sdpa():
+    """Same values as the runs that made the messages, also with padding and in bf16."""
+    from masinterp.whitebox.credit import attribute
+
+    torch, model = _tiny("qwen2", "bfloat16")
+    enc = _enc(torch, [[5, 9, 13, 21, 34, 7, 11, 8, 6], [15, 16, 17, 18]])
+    v, _ = attribute(model, enc, lambda x: x[:, -1, 3], 1, [(8, 9), (8, 9)])
+    model.set_attn_implementation("sdpa")
+    assert torch.equal(v, model(**enc).logits[:, -1, 3].float())
 
 
 def test_padding_and_batch_do_not_change_the_scores():

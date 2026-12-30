@@ -423,3 +423,10 @@ The four gates pass. Total effect of A on 100 pilot questions: StrategyQA 0.79 [
 - **Known when this was written.** The results of P-007 to P-010, P-011 on yes/no questions and P-012. Not known: any attention or gradient score, and P-011 on open answers, which is read with its own rule before P-014.
 - **Limits.** Same messages and questions as before; the pipeline A -> B -> C, not a debate; 4-bit weights; raw attention of the whole model, no selection of heads; gradients at one point (no integrated gradients).
 - **Cost.** 64,000 readings of about 300 tokens, one forward and one backward pass each: about 3 GPU-h (estimate). A test on 8 questions with every model family comes first and stops the rest if it fails.
+
+### P-014 - Correction before any run (written 2026-12-30)
+- **What happened.** The first test (job 231324, commit db5481f, 8 questions) ran without error, but the readings of trio 5, where C is Qwen2.5-7B, were not the saved ones: mean difference 2.7 in log-probability, and up to 0.74 against 0.004 in probability on one question. The other seven trios agreed (at most 0.011 in probability on average).
+- **Likely cause.** The eager attention of transformers rounds the attention scores to bf16 before the softmax, and those of Qwen2.5 are large. The next test decides: with the correction, the difference must disappear.
+- **Correction.** The model keeps its sdpa attention, the one of every other run. The weights are computed beside it in float32, without gradient (`show_attention`). The *Same readings* point above no longer has a change of attention implementation; its rule stays. Scores, questions, calibration, rules and claims are unchanged.
+- **Guard.** The test now fails, and cancels every run, if the mean difference with the saved readings is above 0.25 log-odds (yes/no) or 0.02 (probability, open answers).
+- **Status.** Jobs 231325 to 231343 were cancelled; the only run that had started had written no score. Only the readings of the 8 test questions were looked at, no credit.
