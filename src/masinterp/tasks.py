@@ -10,6 +10,7 @@ import json
 import re
 from collections import defaultdict
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -25,6 +26,9 @@ SOURCES: dict[str, dict[str, str | None]] = {
     "boolq": {"repo": "google/boolq", "id": None, "evidence": "passage",
               "evaluation": "validation", "pilot": "train"},
 }  # fmt: skip
+
+
+N_PILOT = 150  # first questions of the pilot order, never used for a result
 
 
 def _norm(q: str) -> str:
@@ -65,12 +69,35 @@ def _read(name: str, split: str) -> list[Item]:
     return items
 
 
+def _passages(item: Item) -> set[str]:
+    text = item.docs.get("both") or item.docs["evidence"]
+    return {_norm(x) for x in text.split(" | ")}
+
+
+def unused(items: Sequence[Item], used: Sequence[Item]) -> list[Item]:
+    """The items that share neither their question nor a passage with one of `used`, one per
+    passage (P-016)."""
+    questions = {_norm(it.question) for it in used}
+    seen = {p for it in used for p in _passages(it)}
+    out = []
+    for it in items:
+        here = _passages(it)
+        if _norm(it.question) in questions or here & seen:
+            continue
+        questions.add(_norm(it.question))
+        seen |= here
+        out.append(it)
+    return out
+
+
 def _load_yesno(
     name: str, question_set: str, n: int, seed: int
 ) -> tuple[list[Item], dict[str, Any]]:
     """First `n` questions (0: all) of a seeded permutation of the evaluation or pilot split.
     Pilot questions never share their text with an evaluation question (D-022)."""
     src = SOURCES[name]
+    fresh = question_set == "fresh"  # P-016: the pilot split without the pilot questions
+    question_set = "pilot" if fresh else question_set
     items = _read(name, str(src[question_set]))
     if question_set == "pilot":
         seen = {_norm(it.question) for it in _read(name, str(src["evaluation"]))}
@@ -79,9 +106,12 @@ def _load_yesno(
     order = np.random.default_rng(derive_seed(seed, "relay", question_set, name)).permutation(
         len(items)
     )
+    items = [items[k] for k in order]
+    if fresh:
+        items = unused(items[N_PILOT:], [*items[:N_PILOT], *_read(name, str(src["evaluation"]))])
     if n > len(items):
         raise ValueError(f"{name} [{question_set}]: {n} questions asked, {len(items)} available")
-    chosen = [items[k] for k in order[: n or len(items)]]
+    chosen = items[: n or len(items)]
     return chosen, {
         "repo": src["repo"],
         "split": src[question_set],
@@ -94,7 +124,11 @@ def _load_yesno(
 # ---------------------------------------------------------------- open answers (P-008)
 
 OPEN_SOURCES = {
-    "musique": {"repo": "dgslibisey/MuSiQue", "file": "musique_ans_v1.0_train.jsonl"},
+    "musique": {
+        "repo": "dgslibisey/MuSiQue",
+        "file": "musique_ans_v1.0_train.jsonl",
+        "fresh": "musique_ans_v1.0_dev.jsonl",  # every train question was used by P-009
+    },
     "hotpotqa": {
         "repo": "hotpotqa/hotpot_qa",
         "file": "distractor/validation-00000-of-00001.parquet",
@@ -102,7 +136,6 @@ OPEN_SOURCES = {
 }
 N_DISTRACTORS = 3
 MAX_ANSWER_WORDS = 6
-N_PILOT = 150
 
 
 def _mentions(text: str, answer: str) -> bool:
@@ -251,6 +284,15 @@ def open_items(
     return [it for it in changed if it is not None]
 
 
+OPEN_USED = {"hotpotqa": 1500}  # evaluation questions of P-009
+
+
+def _records(name: str, path: Path) -> list[dict[str, Any]]:
+    if name == "musique":
+        return _musique_records([json.loads(x) for x in path.read_text().split("\n") if x])
+    return _hotpot_records(pd.read_parquet(path).to_dict("records"))
+
+
 def load_items(
     name: str, question_set: str, n: int, seed: int
 ) -> tuple[list[Item], dict[str, Any]]:
@@ -259,18 +301,25 @@ def load_items(
         return _load_yesno(name, question_set, n, seed)
     src = OPEN_SOURCES[name]
     root = local_snapshot(src["repo"], "dataset")
-    path = root / src["file"]
-    if name == "musique":
-        records = _musique_records([json.loads(x) for x in path.read_text().split("\n") if x])
+    file = src["file"]
+    if question_set == "fresh":
+        done = open_items(name, _records(name, root / file), "evaluation", seed)
+        pilot = open_items(name, _records(name, root / file), "pilot", seed)
+        if "fresh" in src:
+            file = src["fresh"]
+            new = _records(name, root / file)
+            left = [it for s in ("pilot", "evaluation") for it in open_items(name, new, s, seed)]
+        else:
+            done, left = done[: OPEN_USED[name]], done[OPEN_USED[name] :]
+        items = unused(left, [*pilot, *done])
     else:
-        records = _hotpot_records(pd.read_parquet(path).to_dict("records"))
-    items = open_items(name, records, question_set, seed)
+        items = open_items(name, _records(name, root / file), question_set, seed)
     if n > len(items):
         raise ValueError(f"{name} [{question_set}]: {n} questions asked, {len(items)} available")
     chosen = items[: n or len(items)]
     return chosen, {
         "repo": src["repo"],
-        "split": src["file"],
+        "split": file,
         "snapshot": root.name,
         "available": len(items),
         "n": len(chosen),

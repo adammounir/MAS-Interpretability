@@ -1,0 +1,6 @@
+# P-016 analysis (docs/decisions.md). Immutable once results exist.
+seed: 0
+n_boot: 10000
+decision: {low: 0.5, high: 0.8, over: 1.2, blind: 0.2}
+n_words: 300
+wordings: [synonyms, quotes, tags, late, examples]

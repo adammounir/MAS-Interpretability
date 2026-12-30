@@ -1,0 +1,38 @@
+# P-016 (docs/decisions.md): five other wordings, on the first new questions. Immutable once results exist.
+design: open_words
+protocol_version: 5
+seed: 0
+trios:
+  main_open: [Qwen/Qwen2.5-7B-Instruct, ibm-granite/granite-3.1-8b-instruct, allenai/OLMo-2-1124-7B-Instruct]
+defaults: {trio: main_open, load: 4bit, question_set: fresh, template: main, batch_size: 16, max_new_tokens: 80}
+runs:
+  p016_synonyms_musique_perm0: {dataset: musique, perm: 0, n: 300, template: synonyms}
+  p016_synonyms_musique_perm1: {dataset: musique, perm: 1, n: 300, template: synonyms}
+  p016_synonyms_musique_perm2: {dataset: musique, perm: 2, n: 300, template: synonyms}
+  p016_quotes_musique_perm0: {dataset: musique, perm: 0, n: 300, template: quotes}
+  p016_quotes_musique_perm1: {dataset: musique, perm: 1, n: 300, template: quotes}
+  p016_quotes_musique_perm2: {dataset: musique, perm: 2, n: 300, template: quotes}
+  p016_tags_musique_perm0: {dataset: musique, perm: 0, n: 300, template: tags}
+  p016_tags_musique_perm1: {dataset: musique, perm: 1, n: 300, template: tags}
+  p016_tags_musique_perm2: {dataset: musique, perm: 2, n: 300, template: tags}
+  p016_late_musique_perm0: {dataset: musique, perm: 0, n: 300, template: late}
+  p016_late_musique_perm1: {dataset: musique, perm: 1, n: 300, template: late}
+  p016_late_musique_perm2: {dataset: musique, perm: 2, n: 300, template: late}
+  p016_examples_musique_perm0: {dataset: musique, perm: 0, n: 300, template: examples}
+  p016_examples_musique_perm1: {dataset: musique, perm: 1, n: 300, template: examples}
+  p016_examples_musique_perm2: {dataset: musique, perm: 2, n: 300, template: examples}
+  p016_synonyms_hotpotqa_perm0: {dataset: hotpotqa, perm: 0, n: 300, template: synonyms}
+  p016_synonyms_hotpotqa_perm1: {dataset: hotpotqa, perm: 1, n: 300, template: synonyms}
+  p016_synonyms_hotpotqa_perm2: {dataset: hotpotqa, perm: 2, n: 300, template: synonyms}
+  p016_quotes_hotpotqa_perm0: {dataset: hotpotqa, perm: 0, n: 300, template: quotes}
+  p016_quotes_hotpotqa_perm1: {dataset: hotpotqa, perm: 1, n: 300, template: quotes}
+  p016_quotes_hotpotqa_perm2: {dataset: hotpotqa, perm: 2, n: 300, template: quotes}
+  p016_tags_hotpotqa_perm0: {dataset: hotpotqa, perm: 0, n: 300, template: tags}
+  p016_tags_hotpotqa_perm1: {dataset: hotpotqa, perm: 1, n: 300, template: tags}
+  p016_tags_hotpotqa_perm2: {dataset: hotpotqa, perm: 2, n: 300, template: tags}
+  p016_late_hotpotqa_perm0: {dataset: hotpotqa, perm: 0, n: 300, template: late}
+  p016_late_hotpotqa_perm1: {dataset: hotpotqa, perm: 1, n: 300, template: late}
+  p016_late_hotpotqa_perm2: {dataset: hotpotqa, perm: 2, n: 300, template: late}
+  p016_examples_hotpotqa_perm0: {dataset: hotpotqa, perm: 0, n: 300, template: examples}
+  p016_examples_hotpotqa_perm1: {dataset: hotpotqa, perm: 1, n: 300, template: examples}
+  p016_examples_hotpotqa_perm2: {dataset: hotpotqa, perm: 2, n: 300, template: examples}

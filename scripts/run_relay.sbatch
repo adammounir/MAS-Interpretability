@@ -7,6 +7,7 @@
 #   sbatch [options] scripts/run_relay.sbatch <config> pilot <run name>           (P-012: run, then gate)
 #   sbatch [options] scripts/run_relay.sbatch <config> credit <run name> [more] | analyze_credit <group>  (P-014)
 #   sbatch [options] scripts/run_relay.sbatch <config> analyze_coupled <step>    (P-015)
+#   sbatch [options] scripts/run_relay.sbatch <config> analyze_fresh <step>      (P-016)
 #   sbatch [options] scripts/run_relay.sbatch - archive <name> <folders of results/>
 # SMOKE_N=8 RESULTS_DIR=<other folder>: a test on the first 8 questions, never in results/.
 # Paths come from .env (MASINTERP_VENV, HF_HOME), as in run_notebook.sbatch. Finished cells are kept, so
@@ -78,6 +79,8 @@ elif [ "$MODE" = analyze_credit ]; then
     python -m scripts.analyze_credit --config "$CONFIG" --results "$RESULTS" --group "$1"
 elif [ "$MODE" = analyze_coupled ]; then
     python -m scripts.analyze_coupled --config "$CONFIG" --results "$RESULTS" --step "$1"
+elif [ "$MODE" = analyze_fresh ]; then
+    python -m scripts.analyze_fresh --config "$CONFIG" --results "$RESULTS" --step "$1"
 elif [ "$MODE" = archive ]; then
     bash scripts/archive_results.sh "$@"
 elif [ "$MODE" = pilot ]; then

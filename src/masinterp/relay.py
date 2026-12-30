@@ -33,7 +33,8 @@ class Cell:
     of the message `of`, written again under this cell's input), "copy" (the message `of`, word
     for word, under the number of this cell's position; no model call) or "bare" (P-015: only the
     answer that this input leads to, without a reason, and for open answers the log-probability of
-    the answer given in `of`)."""
+    the answer given in `of`) or "quiet" (P-016: a message by an agent told not to use the messages
+    it reads)."""
 
     name: str
     position: int  # 1 = A, 2 = B, 3 = D, 4 = C
@@ -64,6 +65,14 @@ class Template:
     shots: tuple[tuple[str, str], ...]  # (user text without the ask, answer)
     ask_final: str = ""  # "" = C gets the same prompt as the others
     shots_final: tuple[tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class LateQuestion(Template):
+    """P-016: the messages come before the question. A class of its own, because a new field of
+    `Template` would change the hash of every design already run."""
+
+    order: str = "document, messages, question"
 
 
 @dataclass(frozen=True)
@@ -297,10 +306,140 @@ COUPLED = (
     _coupled(YESNO_TRIO, "yesno_trio_coupled", "evidence"),
     _coupled(OPEN_TRIO, "open_trio_coupled", "both"),
 )
+# ------------------------------------------------ P-016: new questions, a relay that keeps quiet,
+# and five other wordings of the same prompts
+
+QUIET = (
+    "Do not use or repeat the messages of the other agents: rely only on what you already know. "
+)
+
+
+def _fresh(design: Design, name: str) -> Design:
+    """The cells of P-011 and a control: a relay that reads A but is told not to use it."""
+    return Design(
+        name, design.protocol_version, design.mode,
+        cells=(
+            *design.cells,
+            Cell("Bq", 2, ("A",), kind="quiet"),
+            Cell("Bq0", 2, ("A0",), kind="quiet"),
+            *finals(("A", "Bq"), ("A0", "Bq"), ("A0", "Bq0")),
+        ),
+        channels=("reason",),
+        templates=design.templates,
+    )  # fmt: skip
+
+
+_Y, _O = YESNO.templates["main"], OPEN.templates["main"]
+_YESNO_OTHER_SHOTS = (
+    ("Question: Can penguins fly?",
+     "No. Penguins have flippers that are made for swimming, not for flying."),
+    ("Question: Does a triangle have three sides?",
+     "Yes. A triangle is by definition a shape with three sides."),
+    ("Question: Is Mount Everest located in Africa?",
+     "No. Mount Everest is in Asia, on the border between Nepal and China."),
+    ("Question: Did humans land on the Moon in the twentieth century?",
+     "Yes. The first landing on the Moon took place in 1969."),
+)  # fmt: skip
+_OPEN_OTHER_SHOTS = (
+    ("Question: Which ocean lies between Europe and North America?",
+     "Europe and North America are separated by the Atlantic Ocean. "
+     "Best answer: the Atlantic Ocean."),
+    ("Document: Blue Meridian is a 1974 film directed by Oskar Lindqvist.\n"
+     "Question: In which city did the director of Blue Meridian study?",
+     "Blue Meridian was directed by Oskar Lindqvist; I do not know where Oskar Lindqvist studied. "
+     "Best answer: unknown."),
+    ("Document: Oskar Lindqvist (studied in Uppsala) was a director. Tilda Marsh (studied in "
+     "Leeds) was a composer.\nQuestion: In which city did the director of Blue Meridian study?\n"
+     "{header}\n{message}",
+     "Oskar Lindqvist, the director of Blue Meridian, studied in Uppsala. Best answer: Uppsala."),
+)  # fmt: skip
+_OPEN_OTHER_FINAL_SHOTS = (
+    ("Question: Which ocean lies between Europe and North America?", "the Atlantic Ocean"),
+    ("Question: How many sides does a hexagon have?", "Six"),
+    ("Question: Who painted the Mona Lisa?", "Leonardo da Vinci"),
+)
+_LATE_SHOTS = (
+    _OPEN_SHOTS[0],
+    ("Document: Mara Velden (born in Aarhus) was a novelist. Ivo Brandt (born in Lund) was a poet."
+     "\n{header}\n{message}\nQuestion: Where was the author of The Harbour Light born?",
+     _OPEN_SHOTS[1][1]),
+    _OPEN_SHOTS[2],
+)  # fmt: skip
+
+
+def _open_shots(shots: tuple[tuple[str, str], ...], t: Mapping[str, Any]) -> tuple:
+    """Examples written with the words of the template. The message shown is the answer that says
+    "unknown"."""
+    told = next(a for _, a in shots if a.endswith("unknown."))
+    out = []
+    for u, a in shots:
+        lines = [
+            t["doc"].format(doc=x.removeprefix("Document: ")) if x.startswith("Document: ") else x
+            for x in u.split("\n")
+        ]
+        u = "\n".join(lines).replace("{header}", t["header"])
+        out.append((u.replace("{message}", t["line"].format(k=1, text=told)), a))
+    return tuple(out)
+
+
+def _wordings(base: Template, shots: Mapping[str, tuple], final: tuple) -> dict[str, Template]:
+    """Five other wordings. Each changes what its name says and nothing else."""
+    is_open = bool(base.ask_final)
+    changes: dict[str, dict[str, Any]] = {
+        "synonyms": {
+            "system": "Several agents work on the same question. You are one of them."
+            + (" The agents may hold different documents." if is_open else ""),
+            "ask": "Write one or two short sentences with what you know about the question, then "
+            "finish with your best answer."
+            if is_open
+            else "Reply with Yes or No, followed by one short sentence that gives your reason.",
+            "ask_final": "Give only the final answer, in a few words." if is_open else "",
+        },
+        "quotes": {
+            "header": "What the other agents said so far:",
+            "line": 'Agent {k} said: "{text}"',
+        },
+        "tags": {
+            "line": '<message from="agent {k}">{text}</message>',
+            "doc": "<document>{doc}</document>" if is_open else "<evidence>{doc}</evidence>",
+        },
+        "late": {},
+        "examples": {"shots_final": final},
+    }
+    out = {}
+    for name, change in changes.items():
+        t = {**{k: getattr(base, k) for k in Template.__dataclass_fields__}, **change}
+        raw = shots.get(name, shots["main"])
+        t["shots"] = _open_shots(raw, t) if is_open else raw
+        out[name] = (LateQuestion if name == "late" else Template)(**t)
+    return out
+
+
+def _worded(design: Design, name: str, templates: dict[str, Template]) -> Design:
+    return Design(
+        name, design.protocol_version, design.mode, design.cells, design.channels, templates
+    )
+
+
+YESNO_FRESH = _fresh(YESNO_TRIO, "yesno_fresh")
+OPEN_FRESH = _fresh(OPEN_TRIO, "open_fresh")
+YESNO_WORDS = _worded(
+    YESNO_TRIO, "yesno_words",
+    _wordings(_Y, {"main": _YESNO_SHOTS, "examples": _YESNO_OTHER_SHOTS}, ()),
+)  # fmt: skip
+OPEN_WORDS = _worded(
+    OPEN_TRIO, "open_words",
+    _wordings(
+        _O, {"main": _OPEN_SHOTS, "examples": _OPEN_OTHER_SHOTS, "late": _LATE_SHOTS},
+        _OPEN_OTHER_FINAL_SHOTS,
+    ),
+)  # fmt: skip
+WORDINGS = tuple(OPEN_WORDS.templates)
 DESIGNS = {
     d.name: d
-    for d in (YESNO, OPEN, OPEN_SOURCE, YESNO_MORE, OPEN_MORE, YESNO_TRIO, OPEN_TRIO, *COUPLED)
-}
+    for d in (YESNO, OPEN, OPEN_SOURCE, YESNO_MORE, OPEN_MORE, YESNO_TRIO, OPEN_TRIO, *COUPLED,
+              YESNO_FRESH, OPEN_FRESH, YESNO_WORDS, OPEN_WORDS)
+}  # fmt: skip
 
 
 def read_jsonl(path: Path) -> list[Row]:
@@ -332,10 +471,17 @@ def build_messages(
     for u, a in template.shots_final if final else template.shots:
         msgs += [{"role": "user", "content": f"{u}\n{ask}"}, {"role": "assistant", "content": a}]
     parts = [template.doc.format(doc=item.docs[cell.doc])] if cell.doc else []
-    parts.append(f"Question: {item.question}")
+    question = f"Question: {item.question}"
+    late = isinstance(template, LateQuestion)
+    if not late:
+        parts.append(question)
     if shown:
         parts.append(template.header)
         parts += [template.line.format(k=k, text=text) for k, text in shown]
+    if late:
+        parts.append(question)
+    if cell.kind == "quiet":
+        ask = QUIET + ask
     return msgs + [{"role": "user", "content": "\n".join([*parts, ask])}]
 
 
