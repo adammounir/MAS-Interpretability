@@ -64,6 +64,13 @@ OK = met; PART = met in part; NO = missing; (P-0xx) = the run that should settle
 
 **May not be claimed:** first to separate direct and total effects between agents; first to show that a restated source is under-credited; first relay-against-independent control in general; a new credit measure.
 
+### Every reasonable analysis of Q (post hoc, cells of P-007 and P-009, swap)
+Four datasets, all scales (yes/no: log-odds, probability; open: probability, log, logit), each rotation alone and the three together: 40 analyses, 2000 bootstrap draws each. They reuse the same data, so this is not 40 independent confirmations.
+- The extra total effect of the relay is above 0 in all 40.
+- The credit does not rise (upper bound of Q below 0.2) in 39 of 40, and in 10 of the 10 that use the three rotations. The exception is BoolQ, probability scale, rotation 0: Q = 0.157 [0.095, 0.216].
+- The two-sided reading (whole interval between -0.2 and 0.2) holds in 32 of 40, and in 10 of 10 with the three rotations. In the others Q may be *negative*: the credit is, if anything, lower in the relay arm. The one-sided claim is the robust one.
+- Deletion is absent: these runs have no cell where C reads the second reader alone.
+
 ## 5. What is missing, and what was launched
 | Gap | Answer | State |
 |---|---|---|
