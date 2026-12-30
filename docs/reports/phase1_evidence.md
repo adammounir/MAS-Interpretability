@@ -1,6 +1,6 @@
 # Phase 1 - Evidence register
 
-What the paper may claim, and where each number comes from. Numbers are copied from the files named here; if they disagree, the file is right. Definitions: `docs/method.md`. Rules fixed before each run, full results and corrections: `docs/decisions.md`. Result files are not in git; they are archived with the SHA-256 of every file (see *Data*). Status on 2026-12-30: P-010, P-011 (other models) and P-012 (real debate) are finished; P-013 (debate read by a silent judge) is finished; P-014 (attention and gradient credits) is running, its results are not written here yet.
+What the paper may claim, and where each number comes from. Numbers are copied from the files named here; if they disagree, the file is right. Definitions: `docs/method.md`. Rules fixed before each run, full results and corrections: `docs/decisions.md`. Result files are not in git; they are archived with the SHA-256 of every file (see *Data*). Status on 2026-12-30: P-010, P-011 (other models) and P-012 (real debate) are finished; P-013 (debate read by a silent judge) is finished; P-014 (attention and gradient credits) is running, its results are not written here yet. The audit of 2026-12-30 (`docs/reports/rigor_audit.md`) recomputed the claims and restricts how several of them may be written: read it first.
 
 ## Claims
 Intervals: 95%, bootstrap over questions, for the models and role assignments that were run. Order of the four datasets: StrategyQA, BoolQ, MuSiQue, HotpotQA.
@@ -23,10 +23,13 @@ Intervals: 95%, bootstrap over questions, for the models and role assignments th
 ## What must be written next to them
 - **C3.** Same verdict in every robustness check on MuSiQue only. R per rotation goes from 0.155 to 0.671. If C simply adds two identical messages, R = 0.5 in log-odds: a value near 0.5 is plain repetition, not a defect.
 - **C4.** The total effects differ by construction (`B_ind` never reads A); the finding is that the credit does not move. It holds in 9 of 12 role assignments. Exceptions: StrategyQA rotations 0 and 1 (*in between*) and MuSiQue rotation 1 (-0.231 [-0.337, -0.140], less credit to the relayed source). Measured under swap; for deletion see C7: by the rule of P-010, the claim is *swap only* on yes/no.
+- **C4, wording (audit).** "The frozen credit depends on what the messages say, not on whether B had read A." Same model in every role (P-007 check, 500 questions): Q = 0.337 [0.259, 0.419] on StrategyQA, *in between*, and 0.062 [-0.014, 0.127] on BoolQ. On StrategyQA the verdict of the main trio is lost if the 10 most influential of 1603 questions are removed; the one-sided reading (the credit does not rise) needs 69.
 - **C5.** The overlap is a modest signal on yes/no questions and is not visible with the `own` wording, nor in rotation 1 of StrategyQA and BoolQ.
 - **C8.** On yes/no the source keeps more credit than with a copy in log-odds, but on the probability scale the verdicts are *repetition explains it* and *unclear*.
 - **C9.** In arm B alone the composed credit is nearly right on average on three datasets. Partial support was known from step 0 before the run.
 - **C10.** One trio of 8 (Qwen, Mistral, Falcon3 as A, B, C) has Q = 0.538 and 0.747 on open answers and is kept. C4 may not be written for "the model families tested".
+- **C10, trio 0 (audit).** Its relay repeats A's right answer in 41% and 34% of cases on open answers, against 93 to 100% in the other trios: a failed relay. Descriptive, the verdict stays.
+- **C11, C12 (audit).** On open answers, when A's opening is right, B is right in round 2 in 31 to 62% of cases by role assignment, so what the credit "sees" is confounded with B saying something else.
 - **C11.** Q per role assignment 0.681, 0.789, -0.512. The other three datasets were refused at the gate.
 - **C12.** Q per role assignment: 0.375, 0.650, -0.054 (MuSiQue), 0.390, 0.759, 0.201 (HotpotQA). On yes/no questions Q is *not testable* (2.008 [-10.107, 12.698], 1.127 [-2.965, 6.347]) because the extra total effect is not established (0.043 [-0.141, 0.224], 0.204 [-0.060, 0.472] log-odds); R = 0.722 [0.602, 0.846], 0.746 [0.667, 0.828], *inconclusive*. This is neither support for C4 nor against it. C4 holds for the pipeline A -> B -> C, not for debates.
 - **C1 to C9.** One trio of models and a pipeline A -> B -> C, not a debate. B nearly copies A.
