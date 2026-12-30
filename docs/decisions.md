@@ -449,6 +449,20 @@ Primary scale: log-odds. 1500 rows per dataset (500 questions, 3 role assignment
 - **Status.** Jobs 231325 to 231343 were cancelled; the only run that had started had written no score. Only the readings of the 8 test questions were looked at, no credit.
 - **Second test (job 231349, commit 11bef8a): passed.** The mean difference with the saved readings is at most 0.007 in probability over the eight trios (0.0002 for trio 5) and 0.055 log-odds on StrategyQA. This confirms that the eager attention was the cause; that the rounding is what matters in it was not tested apart. The runs are jobs 231350 to 231368.
 
+### P-014 - Results, group *rotation* only (read 2026-12-30, job 231358, rules unchanged; group *trio* not read yet)
+- **Same readings.** The new readings agree with the saved ones on the four datasets.
+- **Q under swap** (point values; intervals in `results/p014/analysis/summary_rotation.json`). No score *rises*, but not every score can be used:
+
+| Score | StrategyQA | BoolQ | MuSiQue | HotpotQA | Usable |
+|---|---|---|---|---|---|
+| Gradient norm | 0.004 | 0.010 | -0.262 | -0.242 | testable and informative on the four datasets |
+| Attention | 0.017 | 0.028 | 0.037 | 0.025 | not informative on StrategyQA and BoolQ |
+| Rollout | -0.067 | -0.102 | -0.074 | -0.054 | not informative on MuSiQue and HotpotQA |
+| Gradient times input | -0.105 | not testable | not testable | not testable | not informative on StrategyQA |
+
+- **The general claim cannot be written,** whatever the trios give: it needs the four scores testable and informative on every dataset. It will be written score by score, after the trios.
+- **Deletion: not testable for any score.** Without a relay, deleting A changes almost nothing (MuSiQue: 0.020, against 0.428 in the relay arm), so the calibration has no base. This cause was checked on the mean of MuSiQue only.
+
 ### P-015 - Credits that see the relay without writing its message again (written 2026-12-30, before any of its runs)
 - **Reason.** The composed credit fails when the relay also holds the document (P-010, H2): it compares the exact words of B with and without A. B can say the same thing in other words, and A then gets a credit that belongs to B.
 - **Idea.** Compare the *answer* of B, not its words. If B gives the same answer without A, its message is kept and A gets its direct effect only. If not, its message is lost as well. This couples the two worlds (with and without A) on the answer. Definitions in `src/masinterp/coupled.py`.
