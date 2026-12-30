@@ -24,6 +24,10 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
+import numpy as np
+
+from masinterp.seeds import derive_seed
+
 Row = dict[str, Any]
 
 
@@ -434,17 +438,48 @@ OPEN_WORDS = _worded(
         _OPEN_OTHER_FINAL_SHOTS,
     ),
 )  # fmt: skip
+
+
+def _drawn(design: Design, name: str, doc: str) -> Design:
+    """P-017: the cells of the swap, for messages drawn at random. One run per draw."""
+    return Design(
+        name, design.protocol_version, design.mode,
+        cells=(
+            Cell("A", 1, doc=doc),
+            Cell("A0", 1),
+            Cell("B", 2, ("A",)),
+            Cell("B0", 2, ("A0",)),
+            Cell("B_ind", 2, doc=doc),
+            *finals(("A", "B"), ("A0", "B"), ("A", "B0"), ("A0", "B0"), ("A", "B_ind"),
+                    ("A0", "B_ind")),
+        ),
+        channels=("reason",),
+        templates=design.templates,
+    )  # fmt: skip
+
+
+YESNO_DRAWN = _drawn(YESNO_TRIO, "yesno_drawn", "evidence")
+OPEN_DRAWN = _drawn(OPEN_TRIO, "open_drawn", "both")
 WORDINGS = tuple(OPEN_WORDS.templates)
 DESIGNS = {
     d.name: d
     for d in (YESNO, OPEN, OPEN_SOURCE, YESNO_MORE, OPEN_MORE, YESNO_TRIO, OPEN_TRIO, *COUPLED,
-              YESNO_FRESH, OPEN_FRESH, YESNO_WORDS, OPEN_WORDS)
+              YESNO_FRESH, OPEN_FRESH, YESNO_WORDS, OPEN_WORDS, YESNO_DRAWN, OPEN_DRAWN)
 }  # fmt: skip
 
 
 def read_jsonl(path: Path) -> list[Row]:
     """Not `splitlines()`, which also cuts at the line separators a message may contain (U+2028)."""
     return [json.loads(x) for x in path.read_text().split("\n") if x]
+
+
+@dataclass(frozen=True)
+class Sampling:
+    """P-017: messages are drawn instead of greedy. Readings of the final agent never are."""
+
+    temperature: float
+    draw: int
+    seed: int = 0
 
 
 class Backend(Protocol):
@@ -456,6 +491,9 @@ class Backend(Protocol):
     def logprob(self, pairs: Sequence[tuple[str, str]]) -> list[float]: ...
     def generate_line(
         self, texts: Sequence[str], max_new_tokens: int
+    ) -> list[tuple[str, bool]]: ...
+    def sample_line(
+        self, texts: Sequence[str], max_new_tokens: int, temperature: float, seed: int
     ) -> list[tuple[str, bool]]: ...
     def close(self) -> None: ...
 
@@ -530,6 +568,7 @@ def _run_cell(
     backend: Backend,
     template: Template,
     max_new_tokens: int,
+    sampling: Sampling | None = None,
 ) -> list[Row]:
     speaker = {c.name: c.position for c in design.cells}
     prompts = []
@@ -549,7 +588,13 @@ def _run_cell(
         return _bare(design.mode, prompts, items, texts, backend)
     word_only = channel == "answer"
     final = cell.kind == "final"
-    return answer(design.mode, prompts, items, final, backend, max_new_tokens, word_only)
+    seed = 0
+    if sampling:
+        seed = derive_seed(sampling.seed, "message", sampling.draw, channel, cell.name)
+    return answer(
+        design.mode, prompts, items, final, backend, max_new_tokens, word_only,
+        None if final or sampling is None else (sampling.temperature, seed),
+    )  # fmt: skip
 
 
 def answer(
@@ -560,13 +605,23 @@ def answer(
     backend: Backend,
     max_new_tokens: int,
     word_only: bool = False,
+    drawn: tuple[float, int] | None = None,
 ) -> list[Row]:
     """One reading per question. Yes/no: log-odds, then a reason unless `final` or `word_only`.
-    Open answers: a message, or log P(target) and the short answer if `final`."""
+    Open answers: a message, or log P(target) and the short answer if `final`.
+
+    `drawn` (temperature, seed): the message is sampled, and so is its Yes or No. The sign of
+    `logodds` always is what the agent says; `read` keeps the log-odds of the model."""
     rows: list[Row] = [{"qid": it.qid} for it in items]
     if mode == "yesno":
         for row, (lo, mass) in zip(rows, backend.score(prompts), strict=True):
             row |= {"logodds": lo, "mass": mass}
+        if drawn:
+            u = np.random.default_rng(derive_seed(drawn[1], "stance")).random(len(rows))
+            for row, x in zip(rows, u, strict=True):
+                lo = row["read"] = row["logodds"]
+                yes = x < 1 / (1 + np.exp(-np.clip(lo / drawn[0], -50, 50)))
+                row["logodds"] = abs(lo) if yes else -abs(lo)
         if final or word_only:
             return rows
         prompts = [
@@ -578,7 +633,10 @@ def answer(
         for row, lp in zip(rows, backend.logprob(pairs), strict=True):
             row["logp"] = lp
         max_new_tokens = 24
-    gen = backend.generate_line(prompts, max_new_tokens)
+    if drawn:
+        gen = backend.sample_line(prompts, max_new_tokens, *drawn)
+    else:
+        gen = backend.generate_line(prompts, max_new_tokens)
     for row, (text, cut) in zip(rows, gen, strict=True):
         row |= {"text": text, "truncated": cut}
     return rows
@@ -632,6 +690,7 @@ def run_relay(
     template: str = "main",
     max_new_tokens: int = 48,
     log: Callable[[str], None] = print,
+    sampling: Sampling | None = None,
 ) -> None:
     """Runs every cell. `models`: model of positions 1..4. Each cell is saved when it is complete
     and read back on resume. One model is loaded at a time, in speaking order."""
@@ -656,7 +715,7 @@ def run_relay(
                             backend = make_backend(models[pos - 1])
                         rows = _run_cell(
                             design, cell, channel, items, done[channel], backend,
-                            design.templates[template], max_new_tokens,
+                            design.templates[template], max_new_tokens, sampling,
                         )  # fmt: skip
                     tmp = path.with_suffix(".tmp")
                     tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows))

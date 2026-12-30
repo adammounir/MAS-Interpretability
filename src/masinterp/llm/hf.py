@@ -249,6 +249,21 @@ class HFBackend:
 
     def generate_line(self, texts: Sequence[str], max_new_tokens: int) -> list[tuple[str, bool]]:
         """Greedy continuation cut at the first line break, and whether the token limit cut it."""
+        greedy = {"do_sample": False, "temperature": None, "top_p": None, "top_k": None}
+        return self._lines(texts, max_new_tokens, greedy)
+
+    def sample_line(
+        self, texts: Sequence[str], max_new_tokens: int, temperature: float, seed: int
+    ) -> list[tuple[str, bool]]:
+        """One draw per distinct prompt from the model's distribution at this temperature. The
+        generator of torch is seeded here, because `generate` takes no generator of its own."""
+        self.torch.manual_seed(seed)
+        drawn = {"do_sample": True, "temperature": temperature, "top_p": 1.0, "top_k": 0}
+        return self._lines(texts, max_new_tokens, drawn)
+
+    def _lines(
+        self, texts: Sequence[str], max_new_tokens: int, how: dict[str, Any]
+    ) -> list[tuple[str, bool]]:
         torch, tok = self.torch, self.tok
 
         def fn(chunk: list[str]) -> list[tuple[str, bool]]:
@@ -258,10 +273,7 @@ class HFBackend:
                 gen = self.model.generate(
                     **enc,
                     max_new_tokens=max_new_tokens,
-                    do_sample=False,
-                    temperature=None,
-                    top_p=None,
-                    top_k=None,
+                    **how,
                     repetition_penalty=1.0,
                     eos_token_id=self.stop_ids,
                     pad_token_id=tok.pad_token_id,

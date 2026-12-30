@@ -499,3 +499,19 @@ Primary scale: log-odds. 1500 rows per dataset (500 questions, 3 role assignment
 - **What we expect.** Q stays near 0 where B repeats A. A wording that makes B repeat A less often should raise both R and Q. The quiet relay may obey only in part.
 - **Limits.** The same three models and the same four datasets; the wordings are ours, not a sample of all wordings.
 - **Cost.** About 15 to 25 GPU-h on RTX 3080 (estimate). A test on 8 questions of each kind of run comes first and stops the rest if it fails.
+
+### P-016 - Addition before any result (written 2026-12-30, while its first test was loading)
+- **What the error costs in practice.** A user who can check one message first takes the one with the largest credit. In the relay arm, the credit picks A or B, and what is recovered is the total effect of the message picked, as a share of the best pick for each question. Reported next to it: always the first agent, and a random pick.
+- **Already seen (post hoc, cells of P-007 and P-009).** Under swap, the credit recovers 0.804, 0.845, 0.701 and 0.754 of the best pick; the first agent 0.705, 0.868, 0.991 and 0.989; a random pick 0.479, 0.613, 0.719 and 0.710. Under deletion: 0.513, 0.553, 0.499 and 0.520; first agent 0.678, 0.864, 0.971 and 0.976; random 0.334, 0.453, 0.486 and 0.499.
+- **Secondary on the new questions.** Per dataset, swap and deletion, interval of the paired difference: credit *worse* or *better* than always the first agent, and than a random pick. "The frozen credit misdirects a check" is written where it is worse than always the first agent. The first agent is the source here by design, so this is not a method; it shows what the graph tells and the credit does not.
+- **Analysis.** `scripts/analyze_fresh.py --step choice`, added after the runs were submitted (commit 8193795); the runs do not use it.
+
+### P-017 - Messages drawn at random, and a check that the reference is stable (written 2026-12-30, before any of its runs)
+- **Reason.** Every message so far is greedy: one path per question. Recent work estimates effects over several draws and reports how stable they are (arXiv:2603.06859). A frozen credit that disagrees with the total effect means little if the total effect does not agree with itself.
+- **Setting.** `experiments/configs/p017_{y,o}.yaml`. The pipeline and prompts of P-016, `main_open`, 3 rotations, the first 300 new questions of each dataset, 4 draws. A, A0, B, B0 and `B_ind` are drawn at temperature 0.7 without truncation, each with its own seed (`derive_seed`); on yes/no the word is drawn too. C's readings are probabilities, as before. Swap only.
+- **Primary: Q under swap over the 4 draws and 3 rotations,** bootstrap over evidence texts, all draws of a question together. One-sided rule of P-014, margin 0.2; the two-sided verdict is given next to it. "Not an effect of greedy messages" is written for the datasets where Q *does not rise*.
+- **Control: running again sees the difference.** The extra total effect of draws 1-2 over that of draws 3-4 is the Q of a credit that runs B again. *Separates* (lower bound above 0.8) shows that the two arms can be told apart with this number of questions and draws. If it does not separate, the primary result says nothing on that dataset.
+- **Secondary: order of the questions.** Correlation over questions between the frozen credit of two draws and the total effect of the two others, against that of the total effect with itself. *Loss* above 0 (interval): the credit orders the questions less well than the reference orders itself. In the second-reader arm the two are the same quantity.
+- **Described.** R; each draw.
+- **Limits.** One temperature; 4 draws; the three models of `main_open`.
+- **Cost.** 48 runs of 300 questions and 11 cells: about 10 to 15 GPU-h on RTX 3080 (estimate). A test on 8 questions, two draws per mode, comes first.

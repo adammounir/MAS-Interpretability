@@ -7,14 +7,25 @@ import re
 from dataclasses import asdict
 from pathlib import Path
 
+import numpy as np
 import pytest
 import yaml
 
-from masinterp.fresh import fresh_columns, one_sided, over_wordings
-from masinterp.relay import DESIGNS, QUIET, WORDINGS, Cell, Item, build_messages, run_relay
+from masinterp.fresh import fresh_columns, one_sided, over_wordings, reliability
+from masinterp.relay import (
+    DESIGNS,
+    QUIET,
+    WORDINGS,
+    Cell,
+    Item,
+    Sampling,
+    build_messages,
+    read_jsonl,
+    run_relay,
+)
 from masinterp.tasks import unused
 from masinterp.trios import RATIOS
-from scripts.analyze_fresh import fresh, words
+from scripts.analyze_fresh import choice, draws, fresh, words
 from tests.test_coupled import OPEN_ITEMS, YESNO_ITEMS, OpenGame
 from tests.test_relay import YesNoMock
 
@@ -41,12 +52,13 @@ class QuietOpen(OpenGame):
         return super().generate_line([hide(t) for t in texts], max_new_tokens)
 
 
-def write(folder, design, items, make, template="main"):
+def write(folder, design, items, make, template="main", sampling=None):
     folder.mkdir(parents=True)
     cfg = {"design": design.name, "design_sha256": design.sha256()}
     (folder / "config.resolved.json").write_text(json.dumps(cfg))
     (folder / "items.jsonl").write_text("".join(json.dumps(asdict(i)) + "\n" for i in items))
-    run_relay(design, items, ["m"] * 4, make, folder / "cells", template, log=lambda _: None)
+    run_relay(design, items, ["m"] * 4, make, folder / "cells", template, log=lambda _: None,
+              sampling=sampling)  # fmt: skip
     (folder / "DONE").write_text("x")
 
 
@@ -145,3 +157,74 @@ def test_p016_configs():
                 assert r.get("template", "main") in design.templates
                 assert m == "fresh" or r["n"] == CFG["n_words"]
     assert tuple(CFG["wordings"]) == WORDINGS
+
+
+def test_choice_of_the_message_to_check(tmp_path):
+    """C trusts only the relay: the credit always picks B, although A decides as much."""
+    for k in range(3):
+        write(tmp_path / f"p016_fresh_boolq_perm{k}", DESIGNS["yesno_fresh"], YESNO_ITEMS,
+              lambda _: QuietYesNo((0.5, 1.0)))  # fmt: skip
+    s = choice(CFG, tmp_path, "boolq")["pooled"]
+    assert s["ratios"]["swap.first"]["value"] == pytest.approx(1.0)  # A always has the larger TE
+    # A says Yes on half of the questions; elsewhere nothing changes and every effect is 0
+    assert s["ratios"]["swap.credit"]["value"] == pytest.approx(8 / 12)
+    assert s["means"]["swap.picks_a"]["mean"] == pytest.approx(0.25)
+    assert s["verdicts"]["swap.credit_vs_first"] == "worse"
+
+
+class Drawn(QuietYesNo):
+    """Says something else in each draw; C is the additive agent."""
+
+    def sample_line(self, texts, max_new_tokens, temperature, seed):
+        assert temperature == 0.7
+        return [(f"because {seed % 97}.", False)] * len(texts)
+
+
+def test_draws(tmp_path):
+    cfg = CFG | {"n_draws": 4}
+    for ds in ("boolq",):
+        for d in range(4):
+            for k in range(3):
+                write(tmp_path / f"p017_draw{d}_{ds}_perm{k}", DESIGNS["yesno_drawn"], YESNO_ITEMS,
+                      lambda _: Drawn((1.0, 1.0)), sampling=Sampling(0.7, d))  # fmt: skip
+    rows = [
+        read_jsonl(tmp_path / f"p017_draw{d}_boolq_perm0/cells/reason__A0.jsonl") for d in (0, 1)
+    ]
+    assert rows[0][0]["text"] != rows[1][0]["text"]
+    assert all(abs(r["logodds"]) == abs(r["read"]) for r in rows[0])
+    said = np.mean([r["logodds"] > 0 for d in rows for r in d])
+    assert 0.05 < said < 0.45  # the model gives Yes a probability of 0.19 at this temperature
+    final = read_jsonl(tmp_path / "p017_draw0_boolq_perm0/cells/reason__C_A+B.jsonl")
+    assert "read" not in final[0]  # C is never drawn
+    out = draws(cfg, tmp_path, "boolq")
+    assert out["pooled"]["rows"] == 4 * 3 * 40
+    assert abs(out["pooled"]["ratios"]["Q.swap"]["value"]) < 0.2
+    assert 0.5 < out["control"]["ratios"]["Q.run_again"]["value"] < 2
+
+
+def test_reliability_on_known_noise():
+    rng = np.random.default_rng(0)
+    truth, own = rng.normal(size=(2, 6000))
+    cols = {}
+    for h in ("h1", "h2"):
+        noise = rng.normal(size=(3, 6000))
+        cols[f"swap.te.{h}"] = truth + noise[0]
+        cols[f"swap.frozen.{h}"] = own + noise[1]  # unrelated to the total effect
+        cols[f"second.te.{h}"] = own + 0 * noise[2]
+    r = reliability(cols, [str(k) for k in range(6000)], 200, 0)
+    assert r["te_with_te"]["value"] == pytest.approx(0.5, abs=0.04)
+    assert r["frozen_with_te"]["value"] == pytest.approx(0.0, abs=0.04)
+    assert r["second_with_second"]["value"] == pytest.approx(1.0)
+    assert r["loss"]["ci95"][0] > 0.4
+
+
+def test_p017_configs():
+    cfg = yaml.safe_load((CONFIGS / "p017_analysis.yaml").read_text())
+    for mode, sets in (("y", ("strategyqa", "boolq")), ("o", ("musique", "hotpotqa"))):
+        c = yaml.safe_load((CONFIGS / f"p017_{mode}.yaml").read_text())
+        assert DESIGNS[c["design"]].protocol_version == c["protocol_version"]
+        assert c["defaults"]["temperature"] == 0.7 and c["defaults"]["n"] == 300
+        assert {name: (r["draw"], r["dataset"], r["perm"]) for name, r in c["runs"].items()} == {
+            f"p017_draw{d}_{ds}_perm{k}": (d, ds, k)
+            for d in range(cfg["n_draws"]) for ds in sets for k in range(3)
+        }  # fmt: skip

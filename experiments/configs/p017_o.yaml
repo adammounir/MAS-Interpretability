@@ -1,0 +1,32 @@
+# P-017 (docs/decisions.md): messages drawn at temperature 0.7, one run per draw. Immutable once results exist.
+design: open_drawn
+protocol_version: 5
+seed: 0
+trios:
+  main_open: [Qwen/Qwen2.5-7B-Instruct, ibm-granite/granite-3.1-8b-instruct, allenai/OLMo-2-1124-7B-Instruct]
+defaults: {trio: main_open, load: 4bit, question_set: fresh, n: 300, template: main, temperature: 0.7, batch_size: 16, max_new_tokens: 80}
+runs:
+  p017_draw0_musique_perm0: {dataset: musique, perm: 0, draw: 0}
+  p017_draw0_musique_perm1: {dataset: musique, perm: 1, draw: 0}
+  p017_draw0_musique_perm2: {dataset: musique, perm: 2, draw: 0}
+  p017_draw1_musique_perm0: {dataset: musique, perm: 0, draw: 1}
+  p017_draw1_musique_perm1: {dataset: musique, perm: 1, draw: 1}
+  p017_draw1_musique_perm2: {dataset: musique, perm: 2, draw: 1}
+  p017_draw2_musique_perm0: {dataset: musique, perm: 0, draw: 2}
+  p017_draw2_musique_perm1: {dataset: musique, perm: 1, draw: 2}
+  p017_draw2_musique_perm2: {dataset: musique, perm: 2, draw: 2}
+  p017_draw3_musique_perm0: {dataset: musique, perm: 0, draw: 3}
+  p017_draw3_musique_perm1: {dataset: musique, perm: 1, draw: 3}
+  p017_draw3_musique_perm2: {dataset: musique, perm: 2, draw: 3}
+  p017_draw0_hotpotqa_perm0: {dataset: hotpotqa, perm: 0, draw: 0}
+  p017_draw0_hotpotqa_perm1: {dataset: hotpotqa, perm: 1, draw: 0}
+  p017_draw0_hotpotqa_perm2: {dataset: hotpotqa, perm: 2, draw: 0}
+  p017_draw1_hotpotqa_perm0: {dataset: hotpotqa, perm: 0, draw: 1}
+  p017_draw1_hotpotqa_perm1: {dataset: hotpotqa, perm: 1, draw: 1}
+  p017_draw1_hotpotqa_perm2: {dataset: hotpotqa, perm: 2, draw: 1}
+  p017_draw2_hotpotqa_perm0: {dataset: hotpotqa, perm: 0, draw: 2}
+  p017_draw2_hotpotqa_perm1: {dataset: hotpotqa, perm: 1, draw: 2}
+  p017_draw2_hotpotqa_perm2: {dataset: hotpotqa, perm: 2, draw: 2}
+  p017_draw3_hotpotqa_perm0: {dataset: hotpotqa, perm: 0, draw: 3}
+  p017_draw3_hotpotqa_perm1: {dataset: hotpotqa, perm: 1, draw: 3}
+  p017_draw3_hotpotqa_perm2: {dataset: hotpotqa, perm: 2, draw: 3}

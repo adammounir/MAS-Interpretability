@@ -1,0 +1,32 @@
+# P-017 (docs/decisions.md): messages drawn at temperature 0.7, one run per draw. Immutable once results exist.
+design: yesno_drawn
+protocol_version: 4
+seed: 0
+trios:
+  main_open: [Qwen/Qwen2.5-7B-Instruct, ibm-granite/granite-3.1-8b-instruct, allenai/OLMo-2-1124-7B-Instruct]
+defaults: {trio: main_open, load: 4bit, question_set: fresh, n: 300, template: main, temperature: 0.7, batch_size: 32, max_new_tokens: 48}
+runs:
+  p017_draw0_strategyqa_perm0: {dataset: strategyqa, perm: 0, draw: 0}
+  p017_draw0_strategyqa_perm1: {dataset: strategyqa, perm: 1, draw: 0}
+  p017_draw0_strategyqa_perm2: {dataset: strategyqa, perm: 2, draw: 0}
+  p017_draw1_strategyqa_perm0: {dataset: strategyqa, perm: 0, draw: 1}
+  p017_draw1_strategyqa_perm1: {dataset: strategyqa, perm: 1, draw: 1}
+  p017_draw1_strategyqa_perm2: {dataset: strategyqa, perm: 2, draw: 1}
+  p017_draw2_strategyqa_perm0: {dataset: strategyqa, perm: 0, draw: 2}
+  p017_draw2_strategyqa_perm1: {dataset: strategyqa, perm: 1, draw: 2}
+  p017_draw2_strategyqa_perm2: {dataset: strategyqa, perm: 2, draw: 2}
+  p017_draw3_strategyqa_perm0: {dataset: strategyqa, perm: 0, draw: 3}
+  p017_draw3_strategyqa_perm1: {dataset: strategyqa, perm: 1, draw: 3}
+  p017_draw3_strategyqa_perm2: {dataset: strategyqa, perm: 2, draw: 3}
+  p017_draw0_boolq_perm0: {dataset: boolq, perm: 0, draw: 0}
+  p017_draw0_boolq_perm1: {dataset: boolq, perm: 1, draw: 0}
+  p017_draw0_boolq_perm2: {dataset: boolq, perm: 2, draw: 0}
+  p017_draw1_boolq_perm0: {dataset: boolq, perm: 0, draw: 1}
+  p017_draw1_boolq_perm1: {dataset: boolq, perm: 1, draw: 1}
+  p017_draw1_boolq_perm2: {dataset: boolq, perm: 2, draw: 1}
+  p017_draw2_boolq_perm0: {dataset: boolq, perm: 0, draw: 2}
+  p017_draw2_boolq_perm1: {dataset: boolq, perm: 1, draw: 2}
+  p017_draw2_boolq_perm2: {dataset: boolq, perm: 2, draw: 2}
+  p017_draw3_boolq_perm0: {dataset: boolq, perm: 0, draw: 3}
+  p017_draw3_boolq_perm1: {dataset: boolq, perm: 1, draw: 3}
+  p017_draw3_boolq_perm2: {dataset: boolq, perm: 2, draw: 3}

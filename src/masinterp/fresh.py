@@ -1,4 +1,5 @@
-"""Analysis of P-016 (docs/decisions.md): new questions, a relay that keeps quiet, other wordings.
+"""Analysis of P-016 and P-017 (docs/decisions.md): new questions, a relay that keeps
+quiet, other wordings, messages drawn at random.
 
 R and Q are those of P-007. The quiet relay reads A but is told not to use it. If it obeys, nothing
 of A reaches C through B, so the frozen credit of A should give back its whole total effect (R near
@@ -15,7 +16,7 @@ from typing import Any
 import numpy as np
 
 from masinterp.coupled import same_answer
-from masinterp.metrics.stats import verdict
+from masinterp.metrics.stats import cluster_bootstrap, interval, verdict
 from masinterp.relay import given_answer
 from masinterp.relay_analysis import Columns, load_run, value_function
 from masinterp.trios import RATIOS, T975, fieller, mean_interval, q_verdict, trio_columns
@@ -118,4 +119,102 @@ def over_wordings(means: dict[str, dict[str, float]], d: dict[str, float]) -> di
     out["above_margin"] = [w for w, x in q["each"].items() if not x < d["blind"]]
     ok = out["verdict"] == "does_not_rise" and not out["above_margin"]
     out["holds_across_wordings"] = "yes" if ok else "no"
+    return out
+
+
+def choice_columns(folder: Path, scale: str) -> tuple[list[dict[str, Any]], Columns]:
+    """Which of the two messages should be checked first? The frozen credit picks A or B; what is
+    recovered is the total effect of the message picked (B speaks last: its frozen credit is its
+    total effect). `best` picks the larger total effect. Equal credits: half and half."""
+    design, items, cells = load_run(folder, "reason")
+    v = value_function(design, cells, scale)
+    names = {c.name for c in design.cells}
+    full = v("A", "B")
+    kinds = {"swap": (full - v("A0", "B0"), full - v("A0", "B"), full - v("A", "B0"))}
+    if "B_solo" in names:
+        kinds["deletion"] = (full - v("B_solo"), full - v("B"), full - v("A"))
+    out: Columns = {}
+    for kind, (total_a, frozen_a, total_b) in kinds.items():
+        a = np.where(np.isclose(frozen_a, total_b, rtol=0, atol=1e-9), 0.5, frozen_a > total_b)
+        out |= {
+            f"{kind}.best": np.maximum(total_a, total_b),
+            f"{kind}.credit": a * total_a + (1 - a) * total_b,
+            f"{kind}.first": total_a,
+            f"{kind}.random": (total_a + total_b) / 2,
+            f"{kind}.picks_a": a,
+        }
+        out[f"{kind}.credit_minus_first"] = out[f"{kind}.credit"] - total_a
+        out[f"{kind}.credit_minus_random"] = out[f"{kind}.credit"] - out[f"{kind}.random"]
+    return items, out
+
+
+def choice_ratios(cols: Columns) -> dict[str, tuple[str, str]]:
+    return {
+        f"{kind}.{k}": (f"{kind}.{k}", f"{kind}.best")
+        for kind in ("swap", "deletion")
+        if f"{kind}.best" in cols
+        for k in ("credit", "first", "random", "credit_minus_first", "credit_minus_random")
+    }
+
+
+def drawn_columns(folder: Path, scale: str) -> tuple[list[dict[str, Any]], Columns]:
+    """P-017: total effect and frozen credit of A in one draw, relay arm and second reader."""
+    design, items, cells = load_run(folder, "reason")
+    v = value_function(design, cells, scale)
+    full, second = v("A", "B"), v("A", "B_ind") - v("A0", "B_ind")
+    te, frozen = full - v("A0", "B0"), full - v("A0", "B")
+    return items, {
+        "swap.te": te,
+        "swap.frozen": frozen,
+        "second.te": second,
+        "contrast.swap.te": te - second,
+        "contrast.swap.frozen": frozen - second,
+    }
+
+
+def halves(draws: list[Columns]) -> Columns:
+    """Means over the first and the second half of the draws, for one run of the models."""
+    n = len(draws) // 2
+    return {
+        f"{k}.{h}": np.mean([d[k] for d in part], axis=0)
+        for k in draws[0]
+        for h, part in (("h1", draws[:n]), ("h2", draws[n : 2 * n]))
+    }
+
+
+def _corr(m: np.ndarray, x: str, y: str, at: dict[str, int]) -> np.ndarray:
+    """Pearson correlation from means of x, y and their products (last axis: columns)."""
+    cov = m[..., at[f"{x}*{y}"]] - m[..., at[x]] * m[..., at[y]]
+    vx = m[..., at[f"{x}*{x}"]] - m[..., at[x]] ** 2
+    vy = m[..., at[f"{y}*{y}"]] - m[..., at[y]] ** 2
+    return cov / np.sqrt(vx * vy)
+
+
+def reliability(cols: Columns, clusters: list[str], n_boot: int, seed: int) -> dict[str, Any]:
+    """Does the credit order the questions like the total effect of *other* draws, as well as the
+    total effect itself does? Rows: question and rotation. Split halves, no correction for length:
+    the three numbers use the same number of draws, so they compare directly."""
+    names = ["swap.te", "swap.frozen", "second.te"]
+    x: Columns = {f"{k}.{h}": cols[f"{k}.{h}"] for k in names for h in ("h1", "h2")}
+    pairs = {
+        "te_with_te": [("swap.te.h1", "swap.te.h2")],
+        "frozen_with_te": [("swap.frozen.h1", "swap.te.h2"), ("swap.te.h1", "swap.frozen.h2")],
+        "second_with_second": [("second.te.h1", "second.te.h2")],
+    }
+    table = dict(x)
+    for one in pairs.values():
+        for a, b in one:
+            for p, q in ((a, b), (a, a), (b, b)):
+                table[f"{p}*{q}"] = x[p] * x[q]
+    at = {k: j for j, k in enumerate(table)}
+    est, boots = cluster_bootstrap(np.column_stack(list(table.values())), clusters, n_boot, seed)
+    out: dict[str, Any] = {}
+    draws: dict[str, np.ndarray] = {}
+    for name, one in pairs.items():
+        value = np.mean([_corr(est, a, b, at) for a, b in one])
+        draws[name] = np.mean([_corr(boots, a, b, at) for a, b in one], axis=0)
+        out[name] = {"value": float(value), "ci95": interval(draws[name])}
+    gap = draws["te_with_te"] - draws["frozen_with_te"]
+    value = out["te_with_te"]["value"] - out["frozen_with_te"]["value"]
+    out["loss"] = {"value": value, "ci95": interval(gap)}
     return out

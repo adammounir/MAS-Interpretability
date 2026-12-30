@@ -20,7 +20,7 @@ import yaml
 from masinterp.coupled import half, reading_gap
 from masinterp.debate import DEBATES, run_debate
 from masinterp.llm.hf import HFBackend
-from masinterp.relay import COUPLED, DESIGNS, import_cells, run_relay
+from masinterp.relay import COUPLED, DESIGNS, Sampling, import_cells, run_relay
 from masinterp.tasks import load_items
 
 
@@ -128,6 +128,7 @@ def main() -> None:
         run_relay(
             design, items, models, make_backend, out / "cells", run["template"],
             run["max_new_tokens"], lambda x: print(x, flush=True),
+            Sampling(run["temperature"], run["draw"], cfg["seed"]) if "draw" in run else None,
         )  # fmt: skip
     save_meta()
     if design in COUPLED:
