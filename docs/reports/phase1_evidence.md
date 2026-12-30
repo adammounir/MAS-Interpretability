@@ -1,6 +1,6 @@
 # Phase 1 - Evidence register
 
-What the paper may claim, and where each number comes from. Numbers are copied from the files named here; if they disagree, the file is right. Definitions: `docs/method.md`. Rules fixed before each run, full results and corrections: `docs/decisions.md`. Result files are not in git; they are archived with the SHA-256 of every file (see *Data*). Status on 2026-12-30: P-010, P-011 (other models) and P-012 (real debate) are finished; P-013 (debate read by a silent judge) is finished on open answers and running on yes/no questions; P-014 (attention and gradient credits) is pre-registered and submitted.
+What the paper may claim, and where each number comes from. Numbers are copied from the files named here; if they disagree, the file is right. Definitions: `docs/method.md`. Rules fixed before each run, full results and corrections: `docs/decisions.md`. Result files are not in git; they are archived with the SHA-256 of every file (see *Data*). Status on 2026-12-30: P-010, P-011 (other models) and P-012 (real debate) are finished; P-013 (debate read by a silent judge) is finished; P-014 (attention and gradient credits) is running, its results are not written here yet.
 
 ## Claims
 Intervals: 95%, bootstrap over questions, for the models and role assignments that were run. Order of the four datasets: StrategyQA, BoolQ, MuSiQue, HotpotQA.
@@ -28,10 +28,10 @@ Intervals: 95%, bootstrap over questions, for the models and role assignments th
 - **C9.** In arm B alone the composed credit is nearly right on average on three datasets. Partial support was known from step 0 before the run.
 - **C10.** One trio of 8 (Qwen, Mistral, Falcon3 as A, B, C) has Q = 0.538 and 0.747 on open answers and is kept. C4 may not be written for "the model families tested".
 - **C11.** Q per role assignment 0.681, 0.789, -0.512. The other three datasets were refused at the gate.
-- **C12.** Q per role assignment: 0.375, 0.650, -0.054 (MuSiQue), 0.390, 0.759, 0.201 (HotpotQA). The yes/no part is not read yet. C4 holds for the pipeline A -> B -> C, not for debates.
+- **C12.** Q per role assignment: 0.375, 0.650, -0.054 (MuSiQue), 0.390, 0.759, 0.201 (HotpotQA). On yes/no questions Q is *not testable* (2.008 [-10.107, 12.698], 1.127 [-2.965, 6.347]) because the extra total effect is not established (0.043 [-0.141, 0.224], 0.204 [-0.060, 0.472] log-odds); R = 0.722 [0.602, 0.846], 0.746 [0.667, 0.828], *inconclusive*. This is neither support for C4 nor against it. C4 holds for the pipeline A -> B -> C, not for debates.
 - **C1 to C9.** One trio of models and a pipeline A -> B -> C, not a debate. B nearly copies A.
 - **Not claimed.** Specific to *different* agents (mixed minus same model includes 0); "the effect goes mainly through B"; a cause for the gap between yes/no and open answers; H2; H3 (not tested, out of scope).
-- **Negative results to report.** C1; the gate of P-012 (real debate), refused on StrategyQA, BoolQ and MuSiQue because the effect of A is too small or not established; H1 on yes/no; P-008, whose gate failed (HotpotQA: TE 0.041 [-0.00002, 0.083]); `composed_loo`, which does not recover the effect (0.011, 0.042 on open answers); composed Shapley, worse than the frozen credit per question on yes/no.
+- **Negative results to report.** C1; the gate of P-012 (real debate), refused on StrategyQA, BoolQ and MuSiQue because the effect of A is too small or not established; H1 on yes/no; the yes/no part of P-013, where Q is not testable; P-008, whose gate failed (HotpotQA: TE 0.041 [-0.00002, 0.083]); `composed_loo`, which does not recover the effect (0.011, 0.042 on open answers); composed Shapley, worse than the frozen credit per question on yes/no.
 
 ## Data
 Paths from the repository root on the cluster. `*` : also on the author's computer.
@@ -47,7 +47,7 @@ Paths from the repository root on the cluster. `*` : also on the author's comput
 | S8 | `results/pilot_v3*`, `results/hf_main_open_*` | the notebook | P-001 to P-006 pilots |
 | S9 | `results/p011/analysis/summary_p011_{y_strategyqa-boolq,o_musique-hotpotqa}.json`; raw `results/p011/<run>/cells/` | `scripts/analyze_trios.py`, `experiments/configs/p011_{y,o}.yaml` | P-011, 86eda12 |
 | S10 | `results/p012/analysis/summary_p012_o_hotpotqa.json`, `gate_*.json` | same script, `experiments/configs/p012_{y,o}.yaml` | P-012, 86eda12 |
-| S11 | `results/p013/analysis/summary_p013_o_musique-hotpotqa.json`, `gate_*.json` | same script, `experiments/configs/p013_{y,o}.yaml` | P-013, bd87c2e |
+| S11 | `results/p013/analysis/summary_p013_{y_strategyqa-boolq,o_musique-hotpotqa}.json`, `gate_*.json` | same script, `experiments/configs/p013_{y,o}.yaml` | P-013, bd87c2e |
 
 - **In every relay run folder:** `config.resolved.json` (models, prompts hash, seed), `items.jsonl` (questions and documents), `cells/*.jsonl` (every message and every reading of C, per question), `run_meta.<job>.json` (commit, versions, GPU). Any figure can be redrawn from these without a GPU.
 - **Archives:** `scripts/archive_results.sh` writes `~/archives/<name>.tar.gz` and `<name>.sha256` on the cluster. Results are never deleted or overwritten.

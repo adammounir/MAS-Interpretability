@@ -407,6 +407,23 @@ The four gates pass. Total effect of A on 100 pilot questions: StrategyQA 0.79 [
 - Q per role assignment: 0.375, 0.650, -0.054 (MuSiQue); 0.390, 0.759, 0.201 (HotpotQA). The rotations disagree on the size. On the logit and log scales Q is 0.517 and 0.580 (MuSiQue), 0.505 and 0.461 (HotpotQA): same verdict.
 - One trio, two datasets.
 
+### P-013 - Results on yes/no questions (read 2026-12-30, job 231135, commit bd87c2e, rules unchanged)
+Primary scale: log-odds. 1500 rows per dataset (500 questions, 3 role assignments).
+
+| | StrategyQA | BoolQ |
+|---|---|---|
+| Extra total effect, relay minus second reader, swap | 0.043 [-0.141, 0.224] | 0.204 [-0.060, 0.472] |
+| **Q, swap** (primary) | 2.008 [-10.107, 12.698], **not testable** | 1.127 [-2.965, 6.347], **not testable** |
+| **R, swap**, relay arm | 0.722 [0.602, 0.846], **inconclusive** | 0.746 [0.667, 0.828], **inconclusive** |
+| Q, deletion | 0.251 [-0.735, 0.719], in between | 0.636 [0.389, 0.955], in between |
+| R, deletion | 0.781 [0.702, 0.863], inconclusive | 0.679 [0.612, 0.750], partly credited |
+
+- **Nothing can be said about the central finding here, for or against:** under swap the extra total effect is not established, so there is nothing for the credit to reflect or to miss. The pilots had shown a gap near 0.
+- R is above 0.5 on both datasets: the source is not under-credited in the sense of H1. The upper bounds pass 0.8, so *partly credited* is not established either.
+- In rotation 0, the only one where the gap is established under swap, Q is 0.820 [0.431, 1.137] (StrategyQA) and 0.542 [0.159, 0.798] (BoolQ), both *in between*. One rotation of three: described, not claimed.
+- Under deletion on StrategyQA the interval of Q covers both signs; *in between* only means that no other verdict applies. On the probability scale Q under swap is *not testable* on both datasets too.
+- **P-013 as a whole:** the statement about debates rests on the open answers (previous entry). On yes/no it is reported as not testable, not as an agreement.
+
 ### P-014 - Do attention and gradient credits see that a source was relayed? (written 2026-12-30, before any of its runs)
 - **Reason.** The central finding (the credit of A does not reflect the extra effect that A gains by being relayed) was measured with perturbation credits only: swap, deletion, Shapley. Attention and gradient scores are the other common family.
 - **Expectation.** These scores also read C's input only. They cannot know what B would have said without A; they can react to the text of B, which does carry a sign of the relay (step 0). We expect no score to rise with the extra effect.
