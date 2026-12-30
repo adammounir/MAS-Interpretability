@@ -392,6 +392,21 @@ The 8 families passed the preflight, so 8 trios. The unit is the trio, Fieller's
 - **Status.** Designed after seeing the total effect of the code test above, not after any credit.
 - **Cost.** About 6 GPU-h.
 
+### P-013 - Results on open answers (read 2026-12-30, job 231148, commit bd87c2e, rules unchanged)
+The four gates pass. Total effect of A on 100 pilot questions: StrategyQA 0.79 [0.32, 1.29], BoolQ 1.18 [0.54, 1.83] log-odds; MuSiQue 0.21 [0.14, 0.29], HotpotQA 0.17 [0.10, 0.24] probability. The yes/no analysis (job 231135) waits for its last runs.
+
+| | MuSiQue | HotpotQA |
+|---|---|---|
+| **Q, swap** (primary) | 0.374 [0.270, 0.461], **in between** | 0.450 [0.371, 0.525], **in between** |
+| **R, swap**, relay arm | 0.633 [0.590, 0.676], **partly credited** | 0.602 [0.558, 0.649], **partly credited** |
+| Q, deletion | 0.482 [0.435, 0.530], in between | 0.483 [0.434, 0.535], in between |
+| R, deletion | 0.489 [0.448, 0.529], inconclusive | 0.474 [0.428, 0.521], inconclusive |
+
+- **The central finding does not hold in a two-agent debate read by a judge either:** on both datasets the whole interval of Q is above 0.2, so the credit sees part of the extra effect, but not all of it (upper bounds below 0.8). This agrees with P-012.
+- The source keeps more of its effect than in P-012 (R 0.344 on HotpotQA). The two settings differ in more than the judge's silence, so the gap has no established cause.
+- Q per role assignment: 0.375, 0.650, -0.054 (MuSiQue); 0.390, 0.759, 0.201 (HotpotQA). The rotations disagree on the size. On the logit and log scales Q is 0.517 and 0.580 (MuSiQue), 0.505 and 0.461 (HotpotQA): same verdict.
+- One trio, two datasets.
+
 ### P-014 - Do attention and gradient credits see that a source was relayed? (written 2026-12-30, before any of its runs)
 - **Reason.** The central finding (the credit of A does not reflect the extra effect that A gains by being relayed) was measured with perturbation credits only: swap, deletion, Shapley. Attention and gradient scores are the other common family.
 - **Expectation.** These scores also read C's input only. They cannot know what B would have said without A; they can react to the text of B, which does carry a sign of the relay (step 0). We expect no score to rise with the extra effect.
