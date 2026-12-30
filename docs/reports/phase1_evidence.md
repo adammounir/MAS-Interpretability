@@ -1,6 +1,6 @@
 # Phase 1 - Evidence register
 
-What the paper may claim, and where each number comes from. Numbers are copied from the files named here; if they disagree, the file is right. Definitions: `docs/method.md`. Rules fixed before each run, full results and corrections: `docs/decisions.md`. Result files are not in git; they are archived with the SHA-256 of every file (see *Data*). Status on 2026-12-29: P-010 is finished; P-011 (other models), P-012 (real debate) and P-013 (debate read by a silent judge) are pre-registered and submitted.
+What the paper may claim, and where each number comes from. Numbers are copied from the files named here; if they disagree, the file is right. Definitions: `docs/method.md`. Rules fixed before each run, full results and corrections: `docs/decisions.md`. Result files are not in git; they are archived with the SHA-256 of every file (see *Data*). Status on 2026-12-30: P-010, P-011 (other models) and P-012 (real debate) are finished; P-013 (debate read by a silent judge) is running; P-014 (attention and gradient credits) is pre-registered and submitted.
 
 ## Claims
 Intervals: 95%, bootstrap over questions, for the models and role assignments that were run. Order of the four datasets: StrategyQA, BoolQ, MuSiQue, HotpotQA.
@@ -16,6 +16,8 @@ Intervals: 95%, bootstrap over questions, for the models and role assignments th
 | C7 | On open answers the same holds under deletion; on yes/no the deletion credit moves against the relayed source | Q under deletion = -0.357 [-0.472, -0.266], -0.184 [-0.244, -0.132], -0.036 [-0.056, -0.017], -0.002 [-0.021, 0.016] | Pre-registered (P-010, H-a) | S7 |
 | C8 | On open answers a relay is credited like a word-for-word copy | R minus copy = -0.026 [-0.040, -0.013], -0.004 [-0.017, 0.009]; yes/no 0.255 [0.216, 0.302], 0.139 [0.115, 0.166] | Pre-registered (P-010, H-b) | S7 |
 | C9 | The composed credit does not repair this: it over-credits A when the relay holds the document itself (H2 not supported, 4 of 4) | Mean error in arm `Bb`, share of the total effect of arm B: 0.224, 0.536, 1.010, 0.957 | Pre-registered (P-010, H2) | S7 |
+| C10 | Over 8 model trios (8 families), C4 holds on yes/no questions; on open answers it is **not established** | Q = 0.017 [-0.112, 0.122], 0.055 [-0.009, 0.130], 0.099 [-0.092, 0.292], 0.149 [-0.129, 0.406] | Pre-registered (P-011); the last two are *in between* | S9 |
+| C11 | In a real debate (HotpotQA, one trio) the credit sees part of the extra effect, and the source is still under-credited | Q = 0.507 [0.310, 0.806]; R = 0.344 [0.286, 0.406] | Pre-registered (P-012); refutes C4 as a statement about debates | S10 |
 
 ## What must be written next to them
 - **C3.** Same verdict in every robustness check on MuSiQue only. R per rotation goes from 0.155 to 0.671. If C simply adds two identical messages, R = 0.5 in log-odds: a value near 0.5 is plain repetition, not a defect.
@@ -23,7 +25,9 @@ Intervals: 95%, bootstrap over questions, for the models and role assignments th
 - **C5.** The overlap is a modest signal on yes/no questions and is not visible with the `own` wording, nor in rotation 1 of StrategyQA and BoolQ.
 - **C8.** On yes/no the source keeps more credit than with a copy in log-odds, but on the probability scale the verdicts are *repetition explains it* and *unclear*.
 - **C9.** In arm B alone the composed credit is nearly right on average on three datasets. Partial support was known from step 0 before the run.
-- **All.** One trio of models and a pipeline A -> B -> C, not a debate. B nearly copies A.
+- **C10.** One trio of 8 (Qwen, Mistral, Falcon3 as A, B, C) has Q = 0.538 and 0.747 on open answers and is kept. C4 may not be written for "the model families tested".
+- **C11.** Q per role assignment 0.681, 0.789, -0.512. The other three datasets were refused at the gate.
+- **C1 to C9.** One trio of models and a pipeline A -> B -> C, not a debate. B nearly copies A.
 - **Not claimed.** Specific to *different* agents (mixed minus same model includes 0); "the effect goes mainly through B"; a cause for the gap between yes/no and open answers; H2; H3 (not tested, out of scope).
 - **Negative results to report.** C1; the gate of P-012 (real debate), refused on StrategyQA, BoolQ and MuSiQue because the effect of A is too small or not established; H1 on yes/no; P-008, whose gate failed (HotpotQA: TE 0.041 [-0.00002, 0.083]); `composed_loo`, which does not recover the effect (0.011, 0.042 on open answers); composed Shapley, worse than the frozen credit per question on yes/no.
 
@@ -39,6 +43,8 @@ Paths from the repository root on the cluster. `*` : also on the author's comput
 | S6 | `results/p007/analysis/p007_pilot/gate.json`, `results/p009/analysis/p009_pilot/gate.json`, `results/p008/` | `scripts/analyze_relay.py --gate` | Pilots |
 | S7 | `results/{p010y,p010o}/analysis/p010/summary.json`; raw `results/{p010y,p010o}/<run>/cells/` | `scripts/analyze_relay_more.py`, `experiments/configs/p010{y,o}_frozen.yaml` | P-010, 0323b8c |
 | S8 | `results/pilot_v3*`, `results/hf_main_open_*` | the notebook | P-001 to P-006 pilots |
+| S9 | `results/p011/analysis/summary_p011_{y_strategyqa-boolq,o_musique-hotpotqa}.json`; raw `results/p011/<run>/cells/` | `scripts/analyze_trios.py`, `experiments/configs/p011_{y,o}.yaml` | P-011, 86eda12 |
+| S10 | `results/p012/analysis/summary_p012_o_hotpotqa.json`, `gate_*.json` | same script, `experiments/configs/p012_{y,o}.yaml` | P-012, 86eda12 |
 
 - **In every relay run folder:** `config.resolved.json` (models, prompts hash, seed), `items.jsonl` (questions and documents), `cells/*.jsonl` (every message and every reading of C, per question), `run_meta.<job>.json` (commit, versions, GPU). Any figure can be redrawn from these without a GPU.
 - **Archives:** `scripts/archive_results.sh` writes `~/archives/<name>.tar.gz` and `<name>.sha256` on the cluster. Results are never deleted or overwritten.

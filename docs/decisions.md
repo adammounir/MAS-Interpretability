@@ -332,6 +332,22 @@ Swap and deletion in log-odds (yes/no) or probability (open answers), 3 role ass
 - **Limits.** Trios share families, so they are not fully independent; the families were not drawn at random and have similar sizes; 4-bit weights.
 - **Cost.** About 15 GPU-h. 82 GB downloaded, about 25 GB kept.
 
+### P-011 - Results (yes/no and open answers both read 2026-12-30, jobs 231055 and 231088, commit 86eda12, rules unchanged)
+The 8 families passed the preflight, so 8 trios. The unit is the trio, Fieller's interval. Files: `results/p011/analysis/summary_p011_{y_strategyqa-boolq,o_musique-hotpotqa}.json`.
+
+| | StrategyQA | BoolQ | MuSiQue | HotpotQA |
+|---|---|---|---|---|
+| **Q, swap (primary)** | 0.017 [-0.112, 0.122] | 0.055 [-0.009, 0.130] | 0.099 [-0.092, 0.292] | 0.149 [-0.129, 0.406] |
+| Verdict | does not separate | does not separate | **in between** | **in between** |
+| Upper bound below 0.2 | yes | yes | no | no |
+| Q, deletion | -0.148 [-0.370, 0.058] | -0.110 [-0.260, 0.016] | 0.069 [-0.087, 0.234] | 0.104 [-0.115, 0.324] |
+| dTE, swap | 0.867 [0.652, 1.082] | 1.336 [0.982, 1.691] | 0.243 [0.179, 0.308] | 0.218 [0.155, 0.281] |
+| R, swap (no verdict) | 0.578 [0.374, 0.680] | 0.580 [0.488, 0.658] | 0.462 [0.306, 0.627] | 0.491 [0.310, 0.677] |
+
+- **Consequence, by the rule:** the claim is **not** written for "the model families tested". It holds over families on yes/no questions. On open answers it is not established over families.
+- **Why.** One trio stands apart on both open datasets: trio 0 (A Qwen2.5-7B, B Mistral-7B-v0.3, C Falcon3-7B), Q = 0.538 [0.451, 0.623] on MuSiQue and 0.747 [0.668, 0.827] on HotpotQA. There the credit does follow a large part of the extra effect. The seven others go from -0.037 to 0.171 on MuSiQue and from -0.025 to 0.152 on HotpotQA (intervals over questions; the highest upper bound is 0.303). Trio 0 is kept: nothing in the rule allows its removal, and these ranges were looked at after the verdict.
+- On the log and logit scales the verdicts are also *in between*, with values near 0 (-0.052 to 0.050).
+
 ### P-012 - The same question inside a real debate (written 2026-12-29, before any run of protocol v6)
 - **Reason.** Agents spoke once, in order. In a debate everybody reads everybody, for several rounds, and `B_ind` never read A, so its total effect was equal to its credit by construction. Here it is not.
 - **Setting.** Three agents, `main_open`, 3 role assignments. Rounds 1 and 2: everybody speaks and reads all earlier messages. Then C answers; the value is that of P-007 (log-odds signed toward A's opening answer) and P-009 (probability of the target). C never holds the document.
@@ -357,6 +373,17 @@ Swap and deletion in log-odds (yes/no) or probability (open answers), 3 role ass
 
 - Every other check passes on the four datasets (no empty message, at most 2% cut, Yes/No mass 1.0). The three refusals are about the effect of A only; the jobs marked FAILED are refused gates, not errors.
 - **Consequence:** the full run is made on HotpotQA alone. "Holds in a debate" can then be said for one dataset at most, and the three refusals are reported next to it. With 100 questions, the yes/no intervals do not show that A has no effect, only that it is not established.
+
+### P-012 - Results (HotpotQA only, read 2026-12-30, job 231022, commit 86eda12, rules unchanged)
+
+| | Swap | Deletion |
+|---|---|---|
+| **Q** (primary under swap) | 0.507 [0.310, 0.806], **in between** | 0.331 [0.264, 0.407], in between |
+| **R**, relay arm | 0.344 [0.286, 0.406], **under-credited** | 0.268 [0.214, 0.327], under-credited |
+
+- **In a real debate the central finding does not hold as it is:** the credit sees part of the extra effect. The under-crediting of the source remains.
+- Q differs widely between role assignments (0.681, 0.789, -0.512). Same verdict on the logit (0.486) and log (0.419) scales.
+- One dataset and one trio. The three refused gates are reported next to it.
 
 ### P-013 - The debate read by a silent judge (written 2026-12-29, before any of its runs; P-012 is submitted and unchanged)
 - **Reason.** A code test of P-012 on 24 pilot questions of StrategyQA and MuSiQue (jobs 231095, 231096, RTX 2080 Ti, kept apart from the results) gave a total effect of A close to zero in the relay arm: 0.12 [-0.59, 1.00] log-odds and 0.016 [-0.10, 0.13] probability. The messages show C, and often A itself, staying with the opening answers of the others. No frozen credit, R or Q was computed. A source without effect leaves nothing to attribute, so the gate of P-012 may stop it. P-012 is not changed and its gate decides; a stop is reported as a result.
