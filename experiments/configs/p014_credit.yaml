@@ -1,0 +1,53 @@
+# P-014 (docs/decisions.md): attention and gradient credits of A on saved messages: those of P-007 and
+# P-009 as imported by P-010 (3 rotations of main_open), and those of P-011 (8 trios, 8 families).
+# Nothing is generated. Immutable once results exist. n: the first questions of each source run.
+seed: 0
+n_boot: 10000
+source_results: results
+decision: {blind: 0.2, high: 0.8, drift: 0.05}
+defaults: {batch_size: 8}
+runs:
+  p014_strategyqa_perm0: {group: rotation, dataset: strategyqa, source: p010y/p010y_main_strategyqa_perm0, n: 1000}
+  p014_strategyqa_perm1: {group: rotation, dataset: strategyqa, source: p010y/p010y_main_strategyqa_perm1, n: 1000}
+  p014_strategyqa_perm2: {group: rotation, dataset: strategyqa, source: p010y/p010y_main_strategyqa_perm2, n: 1000}
+  p014_boolq_perm0: {group: rotation, dataset: boolq, source: p010y/p010y_main_boolq_perm0, n: 1000}
+  p014_boolq_perm1: {group: rotation, dataset: boolq, source: p010y/p010y_main_boolq_perm1, n: 1000}
+  p014_boolq_perm2: {group: rotation, dataset: boolq, source: p010y/p010y_main_boolq_perm2, n: 1000}
+  p014_musique_perm0: {group: rotation, dataset: musique, source: p010o/p010o_main_musique_perm0, n: 1000}
+  p014_musique_perm1: {group: rotation, dataset: musique, source: p010o/p010o_main_musique_perm1, n: 1000}
+  p014_musique_perm2: {group: rotation, dataset: musique, source: p010o/p010o_main_musique_perm2, n: 1000}
+  p014_hotpotqa_perm0: {group: rotation, dataset: hotpotqa, source: p010o/p010o_main_hotpotqa_perm0, n: 1000}
+  p014_hotpotqa_perm1: {group: rotation, dataset: hotpotqa, source: p010o/p010o_main_hotpotqa_perm1, n: 1000}
+  p014_hotpotqa_perm2: {group: rotation, dataset: hotpotqa, source: p010o/p010o_main_hotpotqa_perm2, n: 1000}
+  p014_strategyqa_trio0: {group: trio, dataset: strategyqa, source: p011/p011y_strategyqa_trio0, n: 1000}
+  p014_strategyqa_trio1: {group: trio, dataset: strategyqa, source: p011/p011y_strategyqa_trio1, n: 1000}
+  p014_strategyqa_trio2: {group: trio, dataset: strategyqa, source: p011/p011y_strategyqa_trio2, n: 1000}
+  p014_strategyqa_trio3: {group: trio, dataset: strategyqa, source: p011/p011y_strategyqa_trio3, n: 1000}
+  p014_strategyqa_trio4: {group: trio, dataset: strategyqa, source: p011/p011y_strategyqa_trio4, n: 1000}
+  p014_strategyqa_trio5: {group: trio, dataset: strategyqa, source: p011/p011y_strategyqa_trio5, n: 1000}
+  p014_strategyqa_trio6: {group: trio, dataset: strategyqa, source: p011/p011y_strategyqa_trio6, n: 1000}
+  p014_strategyqa_trio7: {group: trio, dataset: strategyqa, source: p011/p011y_strategyqa_trio7, n: 1000}
+  p014_boolq_trio0: {group: trio, dataset: boolq, source: p011/p011y_boolq_trio0, n: 500}
+  p014_boolq_trio1: {group: trio, dataset: boolq, source: p011/p011y_boolq_trio1, n: 500}
+  p014_boolq_trio2: {group: trio, dataset: boolq, source: p011/p011y_boolq_trio2, n: 500}
+  p014_boolq_trio3: {group: trio, dataset: boolq, source: p011/p011y_boolq_trio3, n: 500}
+  p014_boolq_trio4: {group: trio, dataset: boolq, source: p011/p011y_boolq_trio4, n: 500}
+  p014_boolq_trio5: {group: trio, dataset: boolq, source: p011/p011y_boolq_trio5, n: 500}
+  p014_boolq_trio6: {group: trio, dataset: boolq, source: p011/p011y_boolq_trio6, n: 500}
+  p014_boolq_trio7: {group: trio, dataset: boolq, source: p011/p011y_boolq_trio7, n: 500}
+  p014_musique_trio0: {group: trio, dataset: musique, source: p011/p011o_musique_trio0, n: 500}
+  p014_musique_trio1: {group: trio, dataset: musique, source: p011/p011o_musique_trio1, n: 500}
+  p014_musique_trio2: {group: trio, dataset: musique, source: p011/p011o_musique_trio2, n: 500}
+  p014_musique_trio3: {group: trio, dataset: musique, source: p011/p011o_musique_trio3, n: 500}
+  p014_musique_trio4: {group: trio, dataset: musique, source: p011/p011o_musique_trio4, n: 500}
+  p014_musique_trio5: {group: trio, dataset: musique, source: p011/p011o_musique_trio5, n: 500}
+  p014_musique_trio6: {group: trio, dataset: musique, source: p011/p011o_musique_trio6, n: 500}
+  p014_musique_trio7: {group: trio, dataset: musique, source: p011/p011o_musique_trio7, n: 500}
+  p014_hotpotqa_trio0: {group: trio, dataset: hotpotqa, source: p011/p011o_hotpotqa_trio0, n: 500}
+  p014_hotpotqa_trio1: {group: trio, dataset: hotpotqa, source: p011/p011o_hotpotqa_trio1, n: 500}
+  p014_hotpotqa_trio2: {group: trio, dataset: hotpotqa, source: p011/p011o_hotpotqa_trio2, n: 500}
+  p014_hotpotqa_trio3: {group: trio, dataset: hotpotqa, source: p011/p011o_hotpotqa_trio3, n: 500}
+  p014_hotpotqa_trio4: {group: trio, dataset: hotpotqa, source: p011/p011o_hotpotqa_trio4, n: 500}
+  p014_hotpotqa_trio5: {group: trio, dataset: hotpotqa, source: p011/p011o_hotpotqa_trio5, n: 500}
+  p014_hotpotqa_trio6: {group: trio, dataset: hotpotqa, source: p011/p011o_hotpotqa_trio6, n: 500}
+  p014_hotpotqa_trio7: {group: trio, dataset: hotpotqa, source: p011/p011o_hotpotqa_trio7, n: 500}

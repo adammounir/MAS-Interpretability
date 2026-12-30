@@ -5,6 +5,7 @@
 #   sbatch [options] scripts/run_relay.sbatch <config> posthoc | analyze_more | analyze_trios
 #   sbatch [options] scripts/run_relay.sbatch <config> prepare <model> | select   (P-011)
 #   sbatch [options] scripts/run_relay.sbatch <config> pilot <run name>           (P-012: run, then gate)
+#   sbatch [options] scripts/run_relay.sbatch <config> credit <run name> [more] | analyze_credit <group>  (P-014)
 #   sbatch [options] scripts/run_relay.sbatch - archive <name> <folders of results/>
 # SMOKE_N=8 RESULTS_DIR=<other folder>: a test on the first 8 questions, never in results/.
 # Paths come from .env (MASINTERP_VENV, HF_HOME), as in run_notebook.sbatch. Finished cells are kept, so
@@ -18,7 +19,7 @@ set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-$(pwd)}"
 # Some `sh` nodes have a GPU that this torch build does not support: go back in the queue, elsewhere.
 case "${2:-}" in
-run | pilot | prepare)
+run | pilot | prepare | credit)
     GPU="$(nvidia-smi --query-gpu=name --format=csv,noheader || true)"
     if [[ "$GPU" != *"RTX 50"* && "$GPU" != *"RTX 30"* && -n "${SLURM_JOB_ID:-}" ]]; then
         BAD="$(scontrol show job "$SLURM_JOB_ID" | sed -n 's/.*ExcNodeList=//p' | grep -v null || true)"
@@ -67,6 +68,13 @@ elif [ "$MODE" = prepare ]; then
     export HF_XET_CACHE="$TMPDIR/xet"
     df -h "$TMPDIR" | tail -1
     python scripts/prepare_model.py --config "$CONFIG" --results "$RESULTS" --model "$1"
+elif [ "$MODE" = credit ]; then
+    nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
+    for RUN in "$@"; do
+        [ -f "$RESULTS/$RUN/DONE" ] || python -m scripts.run_credit --config "$CONFIG" --results "$RESULTS" --run "$RUN" ${SMOKE_N:+--n "$SMOKE_N"}
+    done
+elif [ "$MODE" = analyze_credit ]; then
+    python -m scripts.analyze_credit --config "$CONFIG" --results "$RESULTS" --group "$1"
 elif [ "$MODE" = archive ]; then
     bash scripts/archive_results.sh "$@"
 elif [ "$MODE" = pilot ]; then

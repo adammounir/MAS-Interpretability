@@ -13,6 +13,9 @@
 ## Attribution and label bias for a single model
 - Zhao, Wallace, Feng, Klein, Singh. *Calibrate before use: Improving few-shot performance of language models.* ICML 2021. https://arxiv.org/abs/2102.09690
 - Cohen-Wang, Shah, Georgiev, Madry. *ContextCite: Attributing model generation to context.* NeurIPS 2024. Code: https://github.com/MadryLab/context-cite
+- Abnar, Zuidema. *Quantifying attention flow in transformers* (attention rollout). ACL 2020. https://arxiv.org/abs/2005.00928
+- Yin, Neubig. *Interpreting language models with contrastive explanations* (gradient norm, gradient x input). EMNLP 2022. https://arxiv.org/abs/2202.10419
+- Shrikumar, Greenside, Shcherbina, Kundaje. *Not just a black box: Learning important features through propagating activation differences.* arXiv:1605.01713, 2016.
 - Poché et al. *Interpreto: An explainability library for transformers.* arXiv:2512.09730, 2025. Code: https://github.com/FOR-sight-ai/interpreto
 
 ## Attribution and credit in multi-agent systems

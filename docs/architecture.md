@@ -45,7 +45,7 @@ src/masinterp/
     faithfulness.py # Spearman vs TE, precision@k, origin share (§7.3)
   analysis/
     tables.py  plots.py      # includes drawing a schedule as rounds x agents
-  whitebox/         # phase 2 only; never imported by phase-1 code
+  whitebox/         # phase 2, and the competing credits of P-014 (D-028); nothing else imports it
 experiments/configs/          # one YAML per experiment
 tests/                        # unit tests (MockBackend), tests/slow, tests/gpu
 notebooks/                    # exploration and prototypes
@@ -162,6 +162,6 @@ base_seed: 1234
 - `-m gpu`: one debate with a 7-9B preset; determinism of a re-run.
 
 ## 8. Phase 2 notes
-- White-box code lives in `whitebox/` and is only imported by phase-2 experiments.
+- White-box code lives in `whitebox/` and is only imported by phase-2 experiments and by P-014 (D-028).
 - Head-level access with nnsight or TransformerLens (check support for the chosen models); decided when phase 2 starts and recorded in `docs/decisions.md`.
 - Patching metric: fraction of the logit difference restored, `(m_patched - m_corrupt) / (m_clean - m_corrupt)`, with `m = logit(P(Yes))`.
