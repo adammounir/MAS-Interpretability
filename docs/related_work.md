@@ -40,6 +40,9 @@
 - Batra et al. *Who convinced whom? Tracing how LLMs change their minds in multi-agent systems.* arXiv:2610.35930, 2026.
 - Hu. *One axis, no brake: Self-knowledge limits the filtering of harmful peer conformity in LLMs.* arXiv:2609.18998, 2026.
 - Lasnier, Zebaze, Seddah, Bawden, Sagot. *Translation heads: Disentangling meaning from language in LLM-based machine translation.* arXiv:2602.04613, 2026.
+- *How LLMs Are Persuaded: A Few Attention Heads, Rerouted.* arXiv:2605.09314, 2026. A few decision heads carry the effect of a persuasive passage, on two tasks; no peer agent, no relay.
+- *Not Just RLHF: Why Alignment Alone Won't Fix Multi-Agent Sycophancy.* arXiv:2605.12991, 2026. Pressure from simulated peers, localized to a window of layers, not to heads.
+- *LLM Sycophancy Follows Who Claims to Know, Not Who Is Judged to Know.* arXiv:2612.12830, 2026. The claim of a user, carried by a set of heads.
 - Chen et al. *From yes-men to truth-tellers: Addressing sycophancy in large language models with pinpoint tuning.* ICML 2024. https://arxiv.org/abs/2409.01658
 - Heimersheim, Nanda. *How to use and interpret activation patching.* arXiv:2404.15255, 2024.
 - Syed, Rager, Conmy. *Attribution patching outperforms automated circuit discovery.* BlackboxNLP 2024.
