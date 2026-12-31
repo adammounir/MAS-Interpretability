@@ -508,7 +508,7 @@ Primary scale: log-odds. 1500 rows per dataset (500 questions, 3 role assignment
 - **Cost.** About 5 to 10 GPU-h (0.1 to 0.2 s per cell and question). A test on about 8 questions with the 8 trios comes first.
 - **Status.** Submitted on 2026-12-30 at 22:10, jobs 231459 to 231490, commit c2ef06b, behind P-014 in the queue. The tokens of "Best answer:" and of an answer were checked for the 8 tokenizers.
 
-### P-015 - Results, choice and group *rotation* (read 2026-12-31, jobs 231475 and 231476, rules unchanged; group *trio* running)
+### P-015 - Results, choice and group *rotation* (read 2026-12-31, jobs 231475 and 231476, rules unchanged)
 - **Choice, on the seen questions:** `hard_answer` (error 0.501, against 0.652 for `hard_none` and 0.712 for `soft_none`). It runs B again for a bare answer, so "without running B again" may not be written.
 - **Verdict on the held-out questions, deletion: the repair does not work in the pipeline.** No dataset is *supported*. The readings agree on the four datasets.
 
@@ -526,6 +526,23 @@ Primary scale: log-odds. 1500 rows per dataset (500 questions, 3 role assignment
 - **Under swap (described, no verdict on the repair).** The mean error is inside +-0.20 and the error per question is below that of the frozen credit on the four datasets. Q of the chosen credit is 0.859 [0.768, 0.957] (*in between*), 0.983 [0.924, 1.051], 1.001 [0.987, 1.017], 0.982 [0.961, 1.002] (*separates*), against -0.123, 0.032, -0.096, -0.025 for the frozen credit. On open answers the bare answer alone does at least as well (error per question 0.018 against 0.023 and 0.029): the gain there is that of a short re-run, not of the coupling.
 - **Frozen credit on the held-out half of StrategyQA, swap:** Q = -0.123 [-0.293, 0.007], *in between* with the two-sided rule because of its lower side; the credit does not rise. Same fragility as in the audit.
 - **What may be written.** "Running the relay again for its answer alone removes most of the mean error under replacement; no credit tested here is right under deletion on the four datasets." The trios cannot change the verdict on the repair.
+
+### P-015 - Results, group *trio* (read 2026-12-31, job 231489, rules unchanged)
+- **Setting.** The 8 trios of P-011, held-out questions only: 2088, 1944, 1952 and 1944 rows. The trio is the unit (Fieller's intervals). Method chosen before, on the rotations: `hard_answer`. The readings agree on the four datasets.
+- **Same verdicts as on the rotations: the repair is *supported* on no dataset under deletion.**
+
+| | StrategyQA | BoolQ | MuSiQue | HotpotQA |
+|---|---|---|---|---|
+| Verdict | closer but biased | closer but biased | not supported | not supported |
+| Mean error, relay | -0.143 [-0.229, -0.086] | -0.197 [-0.347, -0.106] | 0.030 [-0.018, 0.082] | 0.034 [0.006, 0.064] |
+| Mean error, relay that holds the document | -0.066 [-0.195, 0.009] | -0.068 [-0.125, -0.029] | 0.210 [0.096, 0.336] | 0.217 [0.087, 0.354] |
+| Error per question, relay: chosen / frozen / composed | 0.712 / 1.203 / 1.491 | 0.521 / 1.020 / 1.183 | 0.089 / 0.938 / 0.122 | 0.129 / 0.939 / 0.153 |
+| Same, relay that holds the document | 0.537 / 0.727 / 1.532 | 0.366 / 0.513 / 1.227 | 0.455 / 0.441 / 0.992 | 0.458 / 0.332 / 0.969 |
+| Coupling helps (both arms) | yes | yes | no | no |
+
+- **Same reasons.** Yes/no: only the mean condition of the relay arm is missed. Open answers: when the relay holds the document, A has no established total effect (0.019 [-0.024, 0.063] and 0.017 [-0.010, 0.043]) but receives credit; the bare answer of B is that of its full message in 57% and 68% of the cases there, against 99.5% on yes/no.
+- **Under swap (described).** The mean error is inside +-0.20 and the error per question is below that of the frozen credit on the four datasets. Q of the chosen credit: 0.876 [0.724, 1.007] and 0.897 [0.794, 1.023] (*in between*), 1.011 [0.976, 1.037] and 1.022 [0.975, 1.056] (*separates*); frozen credit on the same rows: -0.048 [-0.196, 0.068], 0.049 [-0.014, 0.127] (*does not separate*), 0.119 [-0.052, 0.293], 0.169 [-0.065, 0.416] (*in between*, as in P-011). The coupling is not shown to beat the bare answer alone under swap on any dataset.
+- **What may be written.** The conclusion of the rotations, now with eight trios of models: a short re-run of the relay removes most of the mean error under replacement, and no credit tested here is right under deletion on the four datasets.
 
 ### Audit of rigor (2026-12-30, after the results of P-006 to P-013: everything here is post hoc)
 - **What was done.** The claims were recomputed from the raw records with new code (same point estimates, no verdict changed), and compared with the practice of papers and reviews at large venues.
