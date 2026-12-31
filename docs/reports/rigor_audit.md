@@ -74,9 +74,11 @@ Four datasets, all scales (yes/no: log-odds, probability; open: probability, log
 ## 5. What is missing, and what was launched
 | Gap | Answer | State |
 |---|---|---|
-| Other wordings, new questions, cause | P-016 | Submitted |
+| New questions | P-016 | **Done on 2026-12-31: confirmed on the four datasets** |
+| Other wordings | P-016 | Running |
+| Cause (quiet relay) | P-016 | Done: the control is not strong enough and says nothing; a stronger one is to be designed |
 | Sampled messages, stability of the reference | P-017 | Submitted |
-| Consequence for a decision | P-016, step *choice* | Rule written; not part of the submitted jobs, to be run on their results; seen post hoc on P-007 / P-009 |
+| Consequence for a decision | P-016, step *choice* | Done on 2026-12-31: the credit is worse than always the first agent on the four datasets under deletion, on three under swap |
 | A repair | P-015 | Rotations read on 2026-12-31: *supported* on no dataset under deletion; trios running |
 | Competing methods: recursive attribution, IntrospecLOO, FOLIA's ratio | To be designed after P-015 | Not started |
 | Larger models | 12 to 14B in 4-bit fit on 16 GB | Needs a decision: more than 20 GB to download |

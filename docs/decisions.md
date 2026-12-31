@@ -555,6 +555,36 @@ Primary scale: log-odds. 1500 rows per dataset (500 questions, 3 role assignment
 - **Secondary on the new questions.** Per dataset, swap and deletion, interval of the paired difference: credit *worse* or *better* than always the first agent, and than a random pick. "The frozen credit misdirects a check" is written where it is worse than always the first agent. The first agent is the source here by design, so this is not a method; it shows what the graph tells and the credit does not.
 - **Analysis.** `scripts/analyze_fresh.py --step choice`, added after the runs were submitted (commit 8193795); the runs do not use it.
 
+### P-016 - Results, new questions and choice (read 2026-12-31, jobs 231505 and 231609, rules unchanged; other wordings running)
+- **Data.** 536, 1000, 413 and 500 questions never used before, 3 rotations. The twelve runs are complete.
+- **Primary: confirmed on new questions, on the four datasets.** The credit *does not rise*; the two-sided verdict of P-007 is *does not separate* on the four as well.
+
+| Swap | StrategyQA | BoolQ | MuSiQue | HotpotQA |
+|---|---|---|---|---|
+| Q | 0.067 [-0.052, 0.167] | 0.057 [-0.010, 0.117] | -0.043 [-0.115, 0.024] | -0.013 [-0.070, 0.039] |
+| Extra total effect of the relay | 1.115 [0.871, 1.369] | 1.520 [1.333, 1.714] | 0.249 [0.220, 0.278] | 0.213 [0.188, 0.239] |
+| Extra credit | 0.075 [-0.051, 0.196] | 0.086 [-0.015, 0.186] | -0.011 [-0.027, 0.006] | -0.003 [-0.014, 0.009] |
+| R | 0.510 [0.454, 0.566], inconclusive | 0.623 [0.595, 0.652], partial | 0.346 [0.308, 0.385], under-credited | 0.379 [0.341, 0.417], under-credited |
+| Q under deletion | -0.352 [-0.537, -0.223] | -0.182 [-0.238, -0.134] | -0.037 [-0.077, -0.000] | -0.008 [-0.036, 0.019] |
+
+- **Rotations.** The credit does not rise in 10 of 12. The two others are *unclear*, both on StrategyQA: 0.036 [-0.332, 0.275] and 0.089 [-0.058, 0.224]. None rises.
+- **Other scales.** Same verdict, except StrategyQA on the probability scale: *unclear*. StrategyQA remains the weakest of the four.
+- **Same text (described).** Where the relay and the second reader wrote the same words (2.4%, 4.4% and 4.3% of the rows; fewer than 20 rows on StrategyQA, not computed), the credit is the same (difference -0.005, 0.001, 0.001) and the total effect is not: 1.592 [0.695, 2.597] more on BoolQ, 0.487 [0.356, 0.617] on MuSiQue, 0.299 [0.202, 0.401] on HotpotQA. This was post hoc on P-007 / P-009 and is found again here.
+- **Quiet relay: the control is not strong enough.** `Bq` still gives A's answer in 0.857, 0.836, 0.822 and 0.914 of the cases, against 0.942, 0.948, 0.902 and 0.945 for B. R in the quiet arm is 0.536, 0.680, 0.357 and 0.400, *credited* nowhere, so *the loss comes from the relay* is written for no dataset. Its extra total effect is still well above 0 (0.706, 0.989, 0.233, 0.207): A still passes through it. This is neither support nor evidence against. A stronger control needs its own run.
+- **Choice of the message to check** (share of the best pick):
+
+| | StrategyQA | BoolQ | MuSiQue | HotpotQA |
+|---|---|---|---|---|
+| Swap: credit / first agent / random | 0.809 / 0.751 / 0.511 | 0.841 / 0.870 / 0.618 | 0.702 / 0.986 / 0.690 | 0.753 / 0.975 / 0.710 |
+| Credit minus first agent | 0.058 [0.013, 0.110] | -0.029 [-0.048, -0.009] | -0.284 [-0.320, -0.249] | -0.222 [-0.256, -0.187] |
+| Credit minus random | 0.298 [0.261, 0.338] | 0.223 [0.203, 0.243] | 0.012 [-0.017, 0.042] | 0.043 [0.014, 0.072] |
+| Deletion: credit / first agent / random | 0.498 / 0.702 / 0.344 | 0.570 / 0.862 / 0.454 | 0.519 / 0.971 / 0.496 | 0.504 / 0.976 / 0.498 |
+| Credit minus first agent | -0.204 [-0.267, -0.136] | -0.292 [-0.322, -0.262] | -0.452 [-0.493, -0.410] | -0.472 [-0.514, -0.429] |
+| Credit minus random | 0.154 [0.101, 0.209] | 0.116 [0.088, 0.145] | 0.023 [-0.018, 0.064] | 0.006 [-0.035, 0.049] |
+
+- **"The frozen credit misdirects a check"** is written for the four datasets under deletion, and for BoolQ (by little), MuSiQue and HotpotQA under swap. On StrategyQA under swap it is better than always the first agent. It is not shown to be better than a random pick on MuSiQue (swap and deletion) and on HotpotQA under deletion.
+- **How it was run.** The analysis was moved to a CPU node without waiting for the last resume job, which had nothing left to do. The code, data and rules are the same.
+
 ### P-017 - Messages drawn at random, and a check that the reference is stable (written 2026-12-30, before any of its runs)
 - **Reason.** Every message so far is greedy: one path per question. Recent work estimates effects over several draws and reports how stable they are (arXiv:2603.06859). A frozen credit that disagrees with the total effect means little if the total effect does not agree with itself.
 - **Setting.** `experiments/configs/p017_{y,o}.yaml`. The pipeline and prompts of P-016, `main_open`, 3 rotations, the first 300 new questions of each dataset, 4 draws. A, A0, B, B0 and `B_ind` are drawn at temperature 0.7 without truncation, each with its own seed (`derive_seed`); on yes/no the word is drawn too. C's readings are probabilities, as before. Swap only.
