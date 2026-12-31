@@ -624,3 +624,7 @@ Primary scale: log-odds. 1500 rows per dataset (500 questions, 3 role assignment
 - **What we expect.** Published work finds 1 to 5% of the heads for translation and for sycophancy. Nothing is known here for the split between stance and content.
 - **Limits.** 4-bit weights; positions after the message only; MLP layers are not tested; one task; the peers are written by us, not generated. The internal trace across agents (step 6 of the plan) is not done.
 - **Cost.** About 2 to 4 GPU-h (estimate). A test on 6 claims and the three models comes first.
+
+### P-018 and P-019 - Changes before any result (2026-12-31)
+- **First test (231613, 231614).** P-018 passed on 6 claims. P-019 stopped for lack of GPU memory during the gradient screen, before any effect was printed or saved. The screen now reads one pair at a time (`screen_batch: 1`); each row was already independent, so the scores have the same definition.
+- **Hardware.** The `sh` nodes are being updated by the administrators. P-019 runs on RTX 5080 (`dani`, 16 GB); P-018 may run on either card, which is stored per run.

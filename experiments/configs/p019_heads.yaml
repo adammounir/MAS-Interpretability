@@ -1,7 +1,7 @@
 # P-019 (docs/decisions.md): attention heads that carry a peer's influence. Immutable once results exist.
 protocol_version: 7
 seed: 0
-defaults: {load: 4bit, batch_size: 12, screen_batch: 4, n_discovery: 100, n_test: 250, n_exact: 60, n_check: 30, percents: [1, 2, 5, 10, 20], n_random: 3, control_percent: 5}
+defaults: {load: 4bit, batch_size: 12, screen_batch: 1, n_discovery: 100, n_test: 250, n_exact: 60, n_check: 30, percents: [1, 2, 5, 10, 20], n_random: 3, control_percent: 5}
 analysis: {n_boot: 10000, percent: 5, share: 0.5, useful_margin: 0.05, min_rate: 0.05}
 runs:
   p019_qwen: {model: Qwen/Qwen2.5-7B-Instruct}
