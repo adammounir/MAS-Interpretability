@@ -60,7 +60,7 @@ OK = met; PART = met in part; NO = missing; (P-0xx) = the run that should settle
 | Debates | **Weak** | Report how often B passes A's answer on before any sentence about what the credit sees |
 | H0 | Precise but narrow | Give the "always Yes" baseline; appendix, not a main claim |
 | Composed credit | Solid | Negative result |
-| Attention and gradient | Not general (rotations only) | Score by score, after the trios |
+| Attention and gradient | Not general | Score by score (P-014, conclusion): no score rises, but only the gradient norm is informative on the four datasets, and with the three rotations only |
 
 **May not be claimed:** first to separate direct and total effects between agents; first to show that a restated source is under-credited; first relay-against-independent control in general; a new credit measure.
 
@@ -77,7 +77,7 @@ Four datasets, all scales (yes/no: log-odds, probability; open: probability, log
 | Other wordings, new questions, cause | P-016 | Submitted |
 | Sampled messages, stability of the reference | P-017 | Submitted |
 | Consequence for a decision | P-016, step *choice* | Rule written; not part of the submitted jobs, to be run on their results; seen post hoc on P-007 / P-009 |
-| A repair | P-015 | Submitted |
+| A repair | P-015 | Rotations read on 2026-12-31: *supported* on no dataset under deletion; trios running |
 | Competing methods: recursive attribution, IntrospecLOO, FOLIA's ratio | To be designed after P-015 | Not started |
 | Larger models | 12 to 14B in 4-bit fit on 16 GB | Needs a decision: more than 20 GB to download |
 | Trios on open answers | 24 to 32 trios for a real test, or drop the statement | Needs a decision |

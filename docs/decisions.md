@@ -463,6 +463,22 @@ Primary scale: log-odds. 1500 rows per dataset (500 questions, 3 role assignment
 - **The general claim cannot be written,** whatever the trios give: it needs the four scores testable and informative on every dataset. It will be written score by score, after the trios.
 - **Deletion: not testable for any score.** Without a relay, deleting A changes almost nothing (MuSiQue: 0.020, against 0.428 in the relay arm), so the calibration has no base. This cause was checked on the mean of MuSiQue only.
 
+### P-014 - Results, group *trio*, and conclusion (read 2026-12-31, job 231367, rules unchanged)
+- **Same readings.** They agree with the saved ones on the four datasets. The frozen Q of P-011 is found again.
+- **Q under swap, 8 trios** (Fieller's intervals). "n.i.": not informative, so its blindness says nothing.
+
+| Score | StrategyQA | BoolQ | MuSiQue | HotpotQA |
+|---|---|---|---|---|
+| Frozen credit | 0.017 [-0.112, 0.122] | 0.055 [-0.009, 0.130] | 0.099 [-0.092, 0.292], unclear | 0.149 [-0.129, 0.406], unclear |
+| Attention | 0.020 [0.009, 0.029], n.i. | 0.022 [0.005, 0.041] | 0.041 [0.022, 0.068] | 0.042 [0.017, 0.077] |
+| Rollout | -0.058 [-0.081, -0.032], n.i. | -0.067 [-0.118, -0.029] | -0.072 [-0.133, -0.033], n.i. | -0.065 [-0.124, -0.028], n.i. |
+| Gradient norm | 0.026 [-0.027, 0.081], n.i. | 0.030 [-0.030, 0.124] | -0.283 [-0.619, -0.059] | -0.194 [-0.458, -0.024] |
+| Gradient times input | not testable | not testable | not testable | not testable |
+
+- **Intervals of the rotations,** missing from the entry above, same order of datasets. Attention: [0.013, 0.022], [0.023, 0.033], [0.033, 0.042], [0.022, 0.029]. Rollout: [-0.085, -0.054], [-0.118, -0.088], [-0.084, -0.065], [-0.062, -0.047]. Gradient norm: [-0.021, 0.031], [-0.017, 0.037], [-0.372, -0.088], [-0.314, -0.163]. Gradient times input, StrategyQA: [-0.313, 0.133].
+- **Conclusion.** The general claim is not written, as announced. No score *rises* on any dataset, in either group. Score by score, under swap: the **gradient norm** does not rise on the four datasets with the three rotations, where it is informative everywhere, and over the 8 trios on three datasets (not informative on StrategyQA). **Attention** does not rise where it is informative: MuSiQue and HotpotQA in both groups, BoolQ over the trios only. **Rollout** can be used on StrategyQA (rotations) and BoolQ (both groups) only, and does not rise there. **Gradient times input** says nothing.
+- **Deletion:** not testable for any score, in both groups.
+
 ### P-015 - Credits that see the relay without writing its message again (written 2026-12-30, before any of its runs)
 - **Reason.** The composed credit fails when the relay also holds the document (P-010, H2): it compares the exact words of B with and without A. B can say the same thing in other words, and A then gets a credit that belongs to B.
 - **Idea.** Compare the *answer* of B, not its words. If B gives the same answer without A, its message is kept and A gets its direct effect only. If not, its message is lost as well. This couples the two worlds (with and without A) on the answer. Definitions in `src/masinterp/coupled.py`.
@@ -490,6 +506,25 @@ Primary scale: log-odds. 1500 rows per dataset (500 questions, 3 role assignment
 - **Review before launch.** An internal review of the code and of this text (2026-12-30) led to the comparison with `answer_only`, bare against bare, the repeated reading of C, and the wording above.
 - **Cost.** About 5 to 10 GPU-h (0.1 to 0.2 s per cell and question). A test on about 8 questions with the 8 trios comes first.
 - **Status.** Submitted on 2026-12-30 at 22:10, jobs 231459 to 231490, commit c2ef06b, behind P-014 in the queue. The tokens of "Best answer:" and of an answer were checked for the 8 tokenizers.
+
+### P-015 - Results, choice and group *rotation* (read 2026-12-31, jobs 231475 and 231476, rules unchanged; group *trio* running)
+- **Choice, on the seen questions:** `hard_answer` (error 0.501, against 0.652 for `hard_none` and 0.712 for `soft_none`). It runs B again for a bare answer, so "without running B again" may not be written.
+- **Verdict on the held-out questions, deletion: the repair does not work in the pipeline.** No dataset is *supported*. The readings agree on the four datasets.
+
+| | StrategyQA | BoolQ | MuSiQue | HotpotQA |
+|---|---|---|---|---|
+| Verdict | closer but biased | closer but biased | not supported | not supported |
+| Mean error, relay | -0.189 [-0.241, -0.135] | -0.174 [-0.211, -0.135] | 0.037 [0.012, 0.063] | 0.053 [0.021, 0.088] |
+| Mean error, relay that holds the document | -0.117 [-0.177, -0.061] | -0.087 [-0.125, -0.051] | 0.235 [0.192, 0.278] | 0.229 [0.182, 0.276] |
+| Error per question, relay: chosen / frozen / composed | 0.982 / 1.699 / 2.256 | 0.534 / 1.141 / 1.270 | 0.114 / 1.032 / 0.141 | 0.138 / 1.042 / 0.188 |
+| Same, relay that holds the document | 0.851 / 1.060 / 2.513 | 0.417 / 0.565 / 1.385 | 0.478 / 0.359 / 1.021 | 0.485 / 0.269 / 1.009 |
+| Coupling helps (both arms) | yes | yes | no | no |
+
+(In units of the mean total effect of the relay arm; condition on the mean: interval inside +-0.20.)
+- **Why it fails.** Yes/no: the mean condition is missed narrowly in the relay arm (lower bounds -0.241 and -0.211). Open answers: when the relay holds the document, A has almost no total effect (0.010 and 0.009) but the method gives it credit, and it is then worse than the frozen credit. A likely reason, not tested apart: the bare answer of B is the one of its full message in only 54% and 64% of the cases there, so the method believes that B changed its mind.
+- **Under swap (described, no verdict on the repair).** The mean error is inside +-0.20 and the error per question is below that of the frozen credit on the four datasets. Q of the chosen credit is 0.859 [0.768, 0.957] (*in between*), 0.983 [0.924, 1.051], 1.001 [0.987, 1.017], 0.982 [0.961, 1.002] (*separates*), against -0.123, 0.032, -0.096, -0.025 for the frozen credit. On open answers the bare answer alone does at least as well (error per question 0.018 against 0.023 and 0.029): the gain there is that of a short re-run, not of the coupling.
+- **Frozen credit on the held-out half of StrategyQA, swap:** Q = -0.123 [-0.293, 0.007], *in between* with the two-sided rule because of its lower side; the credit does not rise. Same fragility as in the audit.
+- **What may be written.** "Running the relay again for its answer alone removes most of the mean error under replacement; no credit tested here is right under deletion on the four datasets." The trios cannot change the verdict on the repair.
 
 ### Audit of rigor (2026-12-30, after the results of P-006 to P-013: everything here is post hoc)
 - **What was done.** The claims were recomputed from the raw records with new code (same point estimates, no verdict changed), and compared with the practice of papers and reviews at large venues.
