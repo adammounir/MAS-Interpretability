@@ -1,0 +1,17 @@
+# P-018 (docs/decisions.md): the debate of the first plan, on FEVER. Immutable once results exist.
+protocol_version: 7
+seed: 0
+trios:
+  main_open: [Qwen/Qwen2.5-7B-Instruct, ibm-granite/granite-3.1-8b-instruct, allenai/OLMo-2-1124-7B-Instruct]
+defaults: {trio: main_open, load: 4bit, question_set: evaluation, batch_size: 32, max_new_tokens: 60, subsets: 32}
+analysis: {n_boot: 10000, low: 0.5, high: 0.8, over: 1.2, margin: 0.2}
+runs:
+  p018_pilot_perm0: {step: pilot, question_set: pilot, n: 60, perm: 0}
+  p018_pilot_perm1: {step: pilot, question_set: pilot, n: 60, perm: 1}
+  p018_pilot_perm2: {step: pilot, question_set: pilot, n: 60, perm: 2}
+  p018_arms_perm0: {step: arms, n: 600, perm: 0}
+  p018_arms_perm1: {step: arms, n: 600, perm: 1}
+  p018_arms_perm2: {step: arms, n: 600, perm: 2}
+  p018_influence_perm0: {step: influence, n: 201, perm: 0}
+  p018_influence_perm1: {step: influence, n: 201, perm: 1}
+  p018_influence_perm2: {step: influence, n: 201, perm: 2}
