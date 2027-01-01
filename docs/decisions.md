@@ -695,3 +695,25 @@ Primary scale: log-odds. 1500 rows per dataset (500 questions, 3 role assignment
 - **Voting.** In *split* part of the voting gain comes from the design: the mean single agent includes agent 3, who holds nothing (0.507).
 - **Limits.** One trio of 7-8B models, one task, one wording, greedy reasons of 60 tokens, two rounds of exchange. This says nothing about larger models or longer debates.
 - **How it was run.** The analysis was started without waiting for the resume jobs, which had nothing left to do. Code of commit 7bfaed0.
+
+### P-019 - Results (2027-01-01): H4 supported, but mostly through shared answer heads; H5 not testable
+Runs 231648 to 231650, analysis 231651, code of commit 42599ad, RTX 5080. Rules as written above, unchanged.
+
+| Model, aspect | Effect (log-odds) | Put back, 5% own | Removed, 5% own | Put back, 5% of the other aspect | Removed, 5% of the other aspect | H4 |
+|---|---|---|---|---|---|---|
+| Qwen, *stance* | 7.13 [6.38, 7.89] | 1.09 [1.08, 1.11] | 1.12 [1.11, 1.14] | 0.99 | 1.01 | *localized* |
+| Qwen, *content* | 10.89 [9.50, 12.28] | 0.95 [0.95, 0.96] | 0.99 [0.99, 1.00] | 0.98 | 0.99 | *localized* |
+| Granite, *stance* | 3.53 [2.98, 4.10] | 1.22 [1.18, 1.27] | 1.25 [1.21, 1.31] | 0.94 | 0.99 | *localized* |
+| Granite, *content* | 6.43 [5.37, 7.48] | 0.98 [0.97, 0.98] | 0.99 [0.98, 1.00] | 0.95 | 0.91 | *localized* |
+| OLMo, *stance* | 4.45 [4.22, 4.68] | 1.10 [1.09, 1.11] | 1.11 [1.10, 1.13] | 1.02 | 1.04 | *localized* |
+| OLMo, *content* | 7.18 [6.20, 8.17] | 1.00 [0.99, 1.00] | 1.00 [1.00, 1.01] | 0.92 | 0.98 | *localized* |
+
+Shares of the effect of the message; moving every head at these positions gives 1 by construction.
+
+- **H4 is supported under the written rule**: both aspects are *localized* in the three models. 1% of the heads (8 to 13) already moves 0.67 to 1.23 of the effect. Random heads of the same layers move between -0.93 and 0.04 of it at 5%. The gradient screen and exact patching agree (rank correlation 0.97 to 0.99).
+- **Stance against content: *partly different heads* in Granite and OLMo, not in Qwen.** In Qwen the content heads recover less of the content effect than the stance heads do (-0.032 [-0.037, -0.026]). In the two others the gap is above 0 but small for *content* (0.02 to 0.09).
+- **The two lists are mostly the same.** At 5% they share 24 of 39 heads (Qwen), 33 of 64 (Granite), 32 of 51 (OLMo); chance gives 2 to 3. The heads of one aspect move 0.91 to 1.04 of the effect of the other.
+- **H5 is *not testable* in the three models.** An agent that holds the sentence almost never follows a wrong bare answer: 0.042 [0.017, 0.068], 0.000, 0.074 [0.041, 0.111]. The lower bound had to reach 0.05.
+- **Setting these heads to their mean breaks the agent (described).** Accuracy without any message, when the agent holds the sentence, goes from 0.94 to 0.49 in Qwen and from 0.86 to 0.00 in OLMo; in Granite it stays at 0.90 with the stance heads, but falls to 0.47 with the content heads. Random heads leave it between 0.83 and 0.94.
+- **Reading (post hoc).** Most of these heads look like heads that write the answer, whatever moved it, rather than heads for a peer's influence. The control that would settle it, the same patching on an input with no peer, was not run. Do not write "heads of social influence".
+- **Limits noted before the results were read.** The two aspects differ by their template as well as by their meaning; both are measured on the same SUPPORTS - REFUTES axis, which favours common answer heads; no stability of the ranking was measured; 3 random draws; 4-bit weights; positions after the message only.
