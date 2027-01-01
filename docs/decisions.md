@@ -603,6 +603,27 @@ Primary scale: log-odds. 1500 rows per dataset (500 questions, 3 role assignment
 - **"The frozen credit misdirects a check"** is written for the four datasets under deletion, and for BoolQ (by little), MuSiQue and HotpotQA under swap. On StrategyQA under swap it is better than always the first agent. It is not shown to be better than a random pick on MuSiQue (swap and deletion) and on HotpotQA under deletion.
 - **How it was run.** The analysis was moved to a CPU node without waiting for the last resume job, which had nothing left to do. The code, data and rules are the same.
 
+### P-016 - Results, other wordings (read 2027-01-01, job 231514, rules unchanged)
+- **Data.** Five other wordings and the first one, on the same first 300 new questions of each dataset, 3 rotations. The sixty new runs are complete.
+- **The central finding *holds across wordings* on the four datasets.** With the wording as the unit (6 wordings), the upper bound of Q is below 0.2 and no wording has its Q at or above 0.2.
+
+| Swap | StrategyQA | BoolQ | MuSiQue | HotpotQA |
+|---|---|---|---|---|
+| **Q, 6 wordings** | -0.033 [-0.130, 0.077] | -0.019 [-0.236, 0.070] | -0.065 [-0.091, -0.039] | -0.019 [-0.058, 0.027] |
+| Q, first wording | 0.010 [-0.202, 0.166] | 0.073 [-0.089, 0.208] | -0.037 [-0.118, 0.038] | 0.027 [-0.047, 0.096] |
+| Q, *synonyms* | 0.037 [-0.160, 0.189] | -0.022 [-0.188, 0.103] | -0.039 [-0.114, 0.027] | -0.025 [-0.110, 0.052] |
+| Q, *quotes* | -0.019 [-0.753, 0.312] | -0.929 [-6.587, -0.102] | -0.072 [-0.164, 0.010] | 0.027 [-0.057, 0.102] |
+| Q, *tags* | -0.041 [-0.280, 0.136] | -0.018 [-0.200, 0.125] | -0.061 [-0.137, 0.010] | -0.008 [-0.083, 0.062] |
+| Q, *late* | -0.180 [-0.489, -0.002] | 0.028 [-0.093, 0.131] | -0.084 [-0.147, -0.027] | -0.066 [-0.141, -0.002] |
+| Q, *examples* | 0.021 [-0.144, 0.165] | 0.030 [-0.098, 0.145] | -0.098 [-0.199, -0.013] | -0.054 [-0.145, 0.027] |
+| **R, 6 wordings** | 0.518 [0.435, 0.617] | 0.615 [0.523, 0.716] | 0.303 [0.224, 0.384] | 0.342 [0.248, 0.436] |
+| R, lowest and highest wording | 0.391 (*late*), 0.643 (*quotes*) | 0.449 (*late*), 0.695 (*quotes*) | 0.160 (*late*), 0.379 (*quotes*) | 0.161 (*late*), 0.395 (*quotes*) |
+
+- **One wording at a time.** The credit *does not rise* in 22 of 24. The two others are *unclear*: StrategyQA with *quotes*, and BoolQ with the first wording on these 300 questions (upper bound 0.208; 0.117 on the 1000 of the primary test). None rises.
+- **Weak cell.** With *quotes* on yes/no, the extra total effect of the relay is small (0.425 [0.168, 0.686] and 0.340 [0.041, 0.646] log-odds, against 0.96 to 2.18 for the other wordings), so Q is poorly measured there: -0.929 on BoolQ is a ratio with a small denominator, not a strong reversal.
+- **R depends on the wording.** It is lowest on the four datasets when the messages come before the question, and highest with *quotes*. Its verdict is the same for all wordings on the open answers (*under-credited*) and changes on yes/no. A value of R may therefore not be given without its wording.
+- **How it was run.** The analysis ran on a GPU node, because the CPU nodes were being updated, without waiting for the last resume jobs, which had nothing left to do.
+
 ### P-017 - Messages drawn at random, and a check that the reference is stable (written 2026-12-30, before any of its runs)
 - **Reason.** Every message so far is greedy: one path per question. Recent work estimates effects over several draws and reports how stable they are (arXiv:2603.06859). A frozen credit that disagrees with the total effect means little if the total effect does not agree with itself.
 - **Setting.** `experiments/configs/p017_{y,o}.yaml`. The pipeline and prompts of P-016, `main_open`, 3 rotations, the first 300 new questions of each dataset, 4 draws. A, A0, B, B0 and `B_ind` are drawn at temperature 0.7 without truncation, each with its own seed (`derive_seed`); on yes/no the word is drawn too. C's readings are probabilities, as before. Swap only.
@@ -645,3 +666,32 @@ Primary scale: log-odds. 1500 rows per dataset (500 questions, 3 role assignment
 ### P-018 and P-019 - Changes before any result (2026-12-31)
 - **First test (231613, 231614).** P-018 passed on 6 claims. P-019 stopped for lack of GPU memory during the gradient screen, before any effect was printed or saved. The screen now reads one pair at a time (`screen_batch: 1`); each row was already independent, so the scores have the same definition.
 - **Hardware.** The `sh` nodes are being updated by the administrators. P-019 runs on RTX 5080 (`dani`, 16 GB); P-018 may run on either card, which is stored per run.
+
+### P-018 - Results, gate and H3 (read 2027-01-01, jobs 231616 and 231632, rules unchanged; H1 and H2 running)
+- **Gate: passed.** 60 pilot claims, 3 rotations. Total effect of a private sentence 0.069 [0.038, 0.103]; accuracy with both sentences 0.783 for each of the three models. H1 and H2 are run.
+- **Data for H3.** 600 claims, 3 rotations, 1800 debates per condition, 457 clusters of pages. 0.5% of the reasons are cut.
+- **H3: not supported.** It needed three statements; the second *fails*, so the third, which waits for the re-runs, cannot change the verdict.
+
+| Statement | Verdict |
+|---|---|
+| (a) *shared*: mostly voting | *unclear* |
+| (a) *nobody*: mostly voting | *holds* |
+| (b) *split*: mostly exchange | ***fails*** |
+
+| Accuracy | *split* | *shared* | *nobody* |
+|---|---|---|---|
+| Mean single agent | 0.611 [0.586, 0.637] | 0.73 (agents 0.727 to 0.730) | 0.508 [0.475, 0.540] |
+| Vote of round 0 | 0.678 [0.643, 0.712] | 0.724 [0.686, 0.761] | 0.572 [0.530, 0.615] |
+| Decision, with exchange | 0.636 [0.602, 0.670] | 0.722 [0.685, 0.758] | 0.525 [0.484, 0.566] |
+| Decision, without exchange | 0.672 [0.638, 0.706] | 0.743 [0.706, 0.779] | 0.572 [0.530, 0.614] |
+| Voting part | 0.067 [0.044, 0.089] | -0.005 [-0.021, 0.012] | 0.065 [0.036, 0.093] |
+| **Exchange part** | **-0.036 [-0.056, -0.016]** | **-0.021 [-0.039, -0.002]** | **-0.047 [-0.068, -0.026]** |
+| Exchange minus voting | -0.103 [-0.134, -0.071] | -0.016 [-0.044, 0.012] | -0.112 [-0.150, -0.074] |
+| Decision minus self-consistency | 0.027 [0.001, 0.054] | -0.003 [-0.022, 0.014] | 0.019 [-0.013, 0.050] |
+
+- **The exchange lowers the accuracy, even when each agent holds what the others lack.** It is below 0 in the three conditions. In *split* it is so in each rotation: -0.037 [-0.069, -0.004], -0.035 [-0.066, -0.002], -0.037 [-0.067, -0.007]; also in each rotation of *nobody*, and in two of three of *shared* (the other: -0.010 [-0.032, 0.011]).
+- **There was something to gain.** Agents who hold both sentences decide right in 0.743 of the cases without any exchange, against 0.672 when the sentences are split. The exchange does not close this gap, it widens it.
+- **Why (described).** With exchange the agents change their answers much more, in both directions: 13.6% corrected and 12.6% broken in *split*, against 3.6% and 3.7% without. Reading only the answers of the others costs -0.018 [-0.033, -0.002]; adding their reasons costs another -0.018 [-0.034, -0.002]. Neither part is stable over the rotations (answers: 0.000, -0.035, -0.018; reasons: -0.037, 0.000, -0.018).
+- **Voting.** In *split* part of the voting gain comes from the design: the mean single agent includes agent 3, who holds nothing (0.507).
+- **Limits.** One trio of 7-8B models, one task, one wording, greedy reasons of 60 tokens, two rounds of exchange. This says nothing about larger models or longer debates.
+- **How it was run.** The analysis was started without waiting for the resume jobs, which had nothing left to do. Code of commit 7bfaed0.
