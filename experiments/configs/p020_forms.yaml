@@ -1,0 +1,14 @@
+# P-020 (docs/decisions.md): an answer that is stated against an answer that must be derived. Immutable once results exist.
+protocol_version: 8
+seed: 0
+defaults: {load: 4bit, batch_size: 64, part: behaviour, n_items: 360, families: [place, owner, world, place3, compare, exclude]}
+analysis: {n_boot: 10000, min_mass: 0.5, min_able: 0.8, clear: 0.6, min_pairs: 12, keep: 0.667, drop: 0.333}
+runs:
+  p020_qwen: {model: Qwen/Qwen2.5-7B-Instruct}
+  p020_granite: {model: ibm-granite/granite-3.1-8b-instruct}
+  p020_olmo: {model: allenai/OLMo-2-1124-7B-Instruct}
+  p020_mistral: {model: mistralai/Mistral-7B-Instruct-v0.3}
+  p020_falcon: {model: tiiuae/Falcon3-7B-Instruct}
+  p020_yi: {model: 01-ai/Yi-1.5-9B-Chat}
+  p020_apertus: {model: swiss-ai/Apertus-8B-Instruct-2509}
+  p020_glm: {model: zai-org/glm-4-9b-chat-hf}

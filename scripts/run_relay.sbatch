@@ -10,6 +10,7 @@
 #   sbatch [options] scripts/run_relay.sbatch <config> analyze_fresh <step>      (P-016)
 #   sbatch [options] scripts/run_relay.sbatch <config> fever <run name> [more] | fever_gate | analyze_fever <step>  (P-018)
 #   sbatch [options] scripts/run_relay.sbatch <config> heads <run name> [more] | analyze_heads  (P-019)
+#   sbatch [options] scripts/run_relay.sbatch <config> forms <run name> [more] | analyze_forms  (P-020)
 #   sbatch [options] scripts/run_relay.sbatch - archive <name> <folders of results/>
 # SMOKE_N=8 RESULTS_DIR=<other folder>: a test on the first 8 questions, never in results/.
 # Paths come from .env (MASINTERP_VENV, HF_HOME), as in run_notebook.sbatch. Finished cells are kept, so
@@ -23,7 +24,7 @@ set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-$(pwd)}"
 # Some `sh` nodes have a GPU that this torch build does not support: go back in the queue, elsewhere.
 case "${2:-}" in
-run | pilot | prepare | credit | fever | heads)
+run | pilot | prepare | credit | fever | heads | forms)
     GPU="$(nvidia-smi --query-gpu=name --format=csv,noheader || true)"
     if [[ "$GPU" != *"RTX 50"* && "$GPU" != *"RTX 30"* && -n "${SLURM_JOB_ID:-}" ]]; then
         BAD="$(scontrol show job "$SLURM_JOB_ID" | sed -n 's/.*ExcNodeList=//p' | grep -v null || true)"
@@ -83,7 +84,7 @@ elif [ "$MODE" = analyze_coupled ]; then
     python -m scripts.analyze_coupled --config "$CONFIG" --results "$RESULTS" --step "$1"
 elif [ "$MODE" = analyze_fresh ]; then
     python -m scripts.analyze_fresh --config "$CONFIG" --results "$RESULTS" --step "$1"
-elif [ "$MODE" = fever ] || [ "$MODE" = heads ]; then
+elif [ "$MODE" = fever ] || [ "$MODE" = heads ] || [ "$MODE" = forms ]; then
     nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
     for RUN in "$@"; do
         [ -f "$RESULTS/$RUN/DONE" ] || python -m "scripts.run_$MODE" --config "$CONFIG" --results "$RESULTS" --run "$RUN" ${SMOKE_N:+--n "$SMOKE_N"}
@@ -94,6 +95,8 @@ elif [ "$MODE" = analyze_fever ]; then
     python -m scripts.analyze_fever --config "$CONFIG" --results "$RESULTS" --step "$1"
 elif [ "$MODE" = analyze_heads ]; then
     python -m scripts.analyze_heads --config "$CONFIG" --results "$RESULTS"
+elif [ "$MODE" = analyze_forms ]; then
+    python -m scripts.analyze_forms --config "$CONFIG" --results "$RESULTS"
 elif [ "$MODE" = archive ]; then
     bash scripts/archive_results.sh "$@"
 elif [ "$MODE" = pilot ]; then
