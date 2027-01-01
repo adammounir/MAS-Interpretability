@@ -733,4 +733,4 @@ Shares of the effect of the message; moving every head at these positions gives 
 - **What we expect.** From CLECK, that the stated answer wins. Nothing is known for models of this size with these texts. An opinion that does not contain the answer uses 8 of the 10 heads of one that does (2609.35822), which speaks against a large difference inside the model.
 - **Limits.** Short invented texts, one-word answers without reasoning, 4-bit weights. A preference found here says nothing yet about its cause. Natural texts come later.
 - **After this.** If the question is kept, the experiment inside the models (P-021) is written before its runs, on new items.
-- **Cost.** About 3 GPU-h for the eight models (estimate). A test on 6 items per family and the eight models comes first.
+- **Cost.** About 10 to 16 GPU-h for the eight models, 1 to 2 h each. (First written: 3 GPU-h. Corrected after the start of a first test, 231968, which showed the speed; no answer was read.) A test on 2 items per family and the eight models comes first.
