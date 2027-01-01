@@ -26,6 +26,8 @@ cd "${SLURM_SUBMIT_DIR:-$(pwd)}"
 case "${2:-}" in
 run | pilot | prepare | credit | fever | heads | forms)
     GPU="$(nvidia-smi --query-gpu=name --format=csv,noheader || true)"
+    # RTX 20 (half precision without bf16): only for the tests, so that all results share one precision
+    [ -n "${SMOKE_N:-}" ] && [[ "$GPU" = *"RTX 20"* ]] && GPU="$GPU, as good as RTX 30 for a test"
     if [[ "$GPU" != *"RTX 50"* && "$GPU" != *"RTX 30"* && -n "${SLURM_JOB_ID:-}" ]]; then
         BAD="$(scontrol show job "$SLURM_JOB_ID" | sed -n 's/.*ExcNodeList=//p' | grep -v null || true)"
         echo "$(hostname -s): '$GPU' is not supported, back to the queue"

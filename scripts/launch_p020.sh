@@ -3,8 +3,8 @@
 # family and the eight models -> one run per model -> analysis -> archive. DRY_RUN=1 prints the commands.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-TEST="${TEST:--p gpu_inter,gpu_prod_night -C dani}"
-OPTS="${OPTS:--p gpu_inter,gpu_prod_night -C dani}"
+TEST="${TEST:--p gpu_inter -C sh|dani|tx}"
+OPTS="${OPTS:--p gpu_inter,gpu_prod_night,gpu_prod_long -C sh|dani}"
 CPU="${CPU:--p cpu_prod}"
 SMOKE_DIR="${SMOKE_DIR:-$HOME/setup/smoke_p020_$(git rev-parse --short HEAD)}"
 DRY="${DRY_RUN:-0}"
