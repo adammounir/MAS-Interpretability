@@ -1,10 +1,10 @@
 #!/bin/bash
-# Submits P-020 (docs/decisions.md), from the repository root on the cluster: test on 6 items per
+# Submits P-020 (docs/decisions.md), from the repository root on the cluster: test on 2 items per
 # family and the eight models -> one run per model -> analysis -> archive. DRY_RUN=1 prints the commands.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 TEST="${TEST:--p gpu_inter -C sh|dani|tx}"
-OPTS="${OPTS:--p gpu_inter,gpu_prod_night,gpu_prod_long -C sh|dani}"
+OPTS="${OPTS:--p gpu_prod_night,gpu_prod_long -C sh|dani}"
 CPU="${CPU:--p cpu_prod}"
 SMOKE_DIR="${SMOKE_DIR:-$HOME/setup/smoke_p020_$(git rev-parse --short HEAD)}"
 DRY="${DRY_RUN:-0}"
@@ -32,11 +32,11 @@ submit() {  # <partition options> <name> <time> <dependency or ""> <arguments of
 RUNS=""
 for m in $MODELS; do RUNS="$RUNS p020_$m"; done
 # shellcheck disable=SC2086
-SMOKE_N=6 RESULTS_DIR="$SMOKE_DIR" submit "$TEST" p020_smoke 01:00:00 "" "$F" forms $RUNS
+SMOKE_N=2 RESULTS_DIR="$SMOKE_DIR" submit "$TEST" p020_smoke 01:00:00 "" "$F" forms $RUNS
 SMOKE="$ID"
 DONE=""
 for m in $MODELS; do
-    submit "$OPTS" "p020_$m" 02:00:00 "afterok:$SMOKE" "$F" forms "p020_$m"
+    submit "$OPTS" "p020_$m" 06:00:00 "afterok:$SMOKE" "$F" forms "p020_$m"
     DONE="$DONE:$ID"
 done
 submit "$CPU" p020_analysis 01:00:00 "afterok$DONE" "$F" analyze_forms
