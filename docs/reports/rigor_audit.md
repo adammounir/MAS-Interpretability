@@ -77,7 +77,7 @@ Four datasets, all scales (yes/no: log-odds, probability; open: probability, log
 | New questions | P-016 | **Done on 2026-12-31: confirmed on the four datasets** |
 | Other wordings | P-016 | **Done on 2027-01-01: holds across six wordings on the four datasets**; R changes with the wording |
 | Cause (quiet relay) | P-016 | Done: the control is not strong enough and says nothing; a stronger one is to be designed |
-| Sampled messages, stability of the reference | P-017 | Submitted |
+| Sampled messages, stability of the reference | P-017 | **Done on 2027-01-02: holds over four draws on the four datasets**, the control separates; the frozen credit orders the questions less well than the reference orders itself |
 | Consequence for a decision | P-016, step *choice* | Done on 2026-12-31: the credit is worse than always the first agent on the four datasets under deletion, on three under swap |
 | A repair | P-015 | Read on 2026-12-31: *supported* on no dataset under deletion, on the rotations and on the 8 trios |
 | Competing methods: recursive attribution, IntrospecLOO, FOLIA's ratio | To be designed after P-015 | Not started |

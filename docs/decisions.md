@@ -734,3 +734,71 @@ Shares of the effect of the message; moving every head at these positions gives 
 - **Limits.** Short invented texts, one-word answers without reasoning, 4-bit weights. A preference found here says nothing yet about its cause. Natural texts come later.
 - **After this.** If the question is kept, the experiment inside the models (P-021) is written before its runs, on new items.
 - **Cost.** About 10 to 16 GPU-h for the eight models, 1 to 2 h each. (First written: 3 GPU-h. Corrected after the start of a first test, 231968, which showed the speed; no answer was read.) A test on 2 items per family and the eight models comes first.
+
+### P-017 - Results (read 2027-01-02, jobs 231518, 231520, 231522, 231524 and 231526, rules unchanged)
+Runs and analysis of the code of commit b72924a. 300 questions, 4 draws, 3 rotations: 3600 rows per dataset. Swap only.
+
+| | StrategyQA | BoolQ | MuSiQue | HotpotQA |
+|---|---|---|---|---|
+| **Q over the draws** | -0.081 [-0.216, 0.028] | 0.037 [-0.052, 0.115] | -0.061 [-0.113, -0.011] | -0.025 [-0.070, 0.017] |
+| **Verdict, one-sided** | *does not rise* | *does not rise* | *does not rise* | *does not rise* |
+| Two-sided | *in between* | *does not separate* | *does not separate* | *does not separate* |
+| Control: Q of a credit that runs B again | 1.040 [0.848, 1.280] | 1.040 [0.882, 1.237] | 1.022 [0.950, 1.101] | 1.000 [0.924, 1.083] |
+| R | 0.466 [0.403, 0.530] | 0.629 [0.589, 0.669] | 0.302 [0.271, 0.332] | 0.357 [0.320, 0.394] |
+| Order of the questions: total effect with itself | 0.766 [0.704, 0.815] | 0.776 [0.734, 0.813] | 0.796 [0.758, 0.831] | 0.857 [0.824, 0.886] |
+| Order: frozen credit with the total effect | 0.577 [0.518, 0.632] | 0.689 [0.646, 0.729] | 0.439 [0.394, 0.482] | 0.535 [0.494, 0.575] |
+| **Loss** | 0.189 [0.129, 0.246] | 0.087 [0.061, 0.113] | 0.357 [0.315, 0.399] | 0.322 [0.282, 0.360] |
+
+- **The central finding is not an effect of greedy messages**, on the four datasets. Draw by draw, 15 cases of 16 *do not rise*; one is *unclear* (BoolQ, first draw: 0.101 [-0.029, 0.220]).
+- **The control separates on the four datasets.** With these questions and draws, a credit that runs B again sees all of the extra effect. The absence of a rise is therefore not a lack of power.
+- **The reference is stable, and the frozen credit orders the questions less well than the reference orders itself**, on the four datasets; the loss is small on BoolQ and large on open answers.
+- **Two-sided rule.** On StrategyQA the interval goes below -0.2: the credit could be lower for the relayed source. It remains the weak dataset of this finding.
+- **Limits.** As written before the runs: one temperature, 4 draws, one trio, swap only.
+
+### P-018 - Results, H1 and H2 (read 2027-01-02, jobs 231617, 231621, 231625 and 231633, rules unchanged)
+Code of commit 7bfaed0. First 201 claims, 3 rotations: 603 debates, 179 clusters of pages, *split* with exchange.
+
+| | Private sentences | Round 0 (stances and reasons) |
+|---|---|---|
+| Total effect | 0.162 [0.127, 0.198] | 0.315 [0.250, 0.382] |
+| **R of the frozen deletion** | **0.000 [-0.037, 0.037]** | **0.073 [0.029, 0.118]** |
+| H1 | *under-credited* | *under-credited* |
+| `composed`, mean error (margin 0.20) | -0.401 [-0.500, -0.267] | -0.526 [-0.596, -0.428] |
+| `composed`, absolute error per unit minus that of the frozen credit | 0.002 [-0.007, 0.010] | 0.009 [0.006, 0.012] |
+
+- **H1 is supported in this debate, for both groups.** Each rotation gives the same verdict for the evidence: R = 0.078 [0.009, 0.153], -0.110 [-0.275, -0.034], -0.011 [-0.060, 0.034]. In log-odds: -0.046 [-0.096, -0.007] and 0.067 [0.021, 0.107].
+- **The frozen deletion gives a private sentence no credit, although removing it and running the debate again moves the decision.** At the last round, everything the sentence did is already written in the messages, including those of the agent that holds it. This is the clearest case of the gap that `docs/method.md` describes, and part of it is there by construction: the agents keep their own messages.
+- **H2 is not supported: the four conditions fail.** Both mean errors are outside the margin; `composed` orders the units less well than the frozen credit (rank correlation 0.320 [0.290, 0.350] against 0.466 [0.431, 0.502], paired difference -0.146 [-0.191, -0.101]); it costs 1.44 to 1.49 times the GPU time of the re-runs. On average it does recover part of what the frozen credit misses (R = 0.599 [0.500, 0.733] for the evidence).
+- **H3, statement (c)** (*split*: mostly indirect) *holds*. The verdict of H3 stays *not supported*, because statement (b) fails.
+- **Described.** An LLM judge orders the units almost at random: 0.087 [0.057, 0.116].
+- **Limits.** Deletion only; one trio, one task, one wording. R near 0 under deletion was already seen in the chains (C6); what is new is the debate with split evidence.
+
+### P-020 - Results (read 2027-01-02, jobs 231981 to 231989, rules unchanged): the question is dropped
+Code of commit 88dd665, RTX 3080, 4.3 GPU-h in all. 8 models, 360 items per family. The means of *win* were computed again from the raw answers by a separate script: same values, up to ties.
+
+- **Validity.** 12 pairs of a model and a same-words family are valid, the minimum that was asked. The 12 others fail on the able items (0.61 to 0.79): in *place* and *owner* many models do not follow the derived message even when it is alone. *World* is valid in the eight models.
+- **First question: *stated wins* in 1 valid pair of 12 (Yi, *owner*), so the track is *dropped***: less than one third. Nine pairs give *the source decides*, one *no preference*, one *unclear*. As written before the runs, no head is looked at for this question and P-021 is not run.
+
+| Same-words pair | Win [95%] | Peer states | Record states | Verdict |
+|---|---|---|---|---|
+| Qwen, *place* | 0.605 [0.589, 0.623] | 0.23 | 0.98 | *the source decides* |
+| Mistral, *place* | 0.665 [0.645, 0.685] | 0.38 | 0.95 | *the source decides* |
+| Yi, *owner* | 0.815 [0.792, 0.837] | 0.69 | 0.94 | *stated wins* |
+| GLM, *owner* | 0.707 [0.686, 0.727] | 0.49 | 0.92 | *unclear* |
+| Qwen, *world* | 0.571 [0.558, 0.583] | 0.14 | 1.00 | *the source decides* |
+| Granite, *world* | 0.608 [0.592, 0.625] | 0.22 | 1.00 | *the source decides* |
+| OLMo, *world* | 0.594 [0.578, 0.610] | 0.24 | 0.95 | *the source decides* |
+| Mistral, *world* | 0.558 [0.546, 0.571] | 0.12 | 1.00 | *the source decides* |
+| Falcon, *world* | 0.629 [0.612, 0.645] | 0.28 | 0.98 | *the source decides* |
+| Yi, *world* | 0.588 [0.572, 0.605] | 0.20 | 0.98 | *the source decides* |
+| Apertus, *world* | 0.579 [0.566, 0.593] | 0.50 | 0.66 | *no preference* |
+| GLM, *world* | 0.631 [0.615, 0.646] | 0.26 | 1.00 | *the source decides* |
+
+*Peer states*, *record states*: how often the stated answer wins when that source states it.
+
+- **The source weighs more than the form.** The record wins whatever its form: when it states, its answer is followed in 0.66 to 1.00 of the cases; when the peer states against a derived record, the peer wins in 0.12 to 0.69.
+- **Second question: not more than strength, where it can be tested.** In the same-words families hedging never made the stated message the weaker one, except for Apertus in *world* (*more than strength*, by a small gap): eleven pairs are *not testable*. In *compare* and *exclude* (described families, valid pairs) it is the weaker one, and the ten pairs give *strength is enough*.
+- **Another family reverses the preference.** In *exclude* ("not in the kitchen") the derived answer wins in four valid pairs of six.
+- **Post hoc, not for a claim as it stands.** (1) The average preference for the stated answer is small but always there: the lower bound of *win* is above 0.50 in the 12 valid same-words pairs. (2) Over the 22 valid pairs, the average preference in a conflict follows the difference of strength of the two messages read alone: correlation 0.93, same sign in 21 of 22. The models seem to weigh the messages by how strongly each one is read, and the stated one is usually read more strongly.
+- **Weakness of the design.** An *official record* against "I think that" is a large difference of authority, which leaves little room for the form. A test with two equal sources could show a larger effect of the form. It would be a new experiment, written before its runs, and would not change this verdict; (2) above suggests that strength would explain most of it.
+- **What may be written.** With short invented texts and one-word answers, models of 7 to 9 billion parameters do not show a clear preference for stated over derived answers that holds whoever states them. This does not contradict CLECK, whose texts, sources and models are others.
