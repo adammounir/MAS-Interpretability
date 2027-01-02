@@ -48,6 +48,17 @@
 - Syed, Rager, Conmy. *Attribution patching outperforms automated circuit discovery.* BlackboxNLP 2024.
 - Lieberum et al. *Gemma Scope: Open sparse autoencoders everywhere all at once on Gemma 2.* BlackboxNLP 2024.
 
+## Warnings, withdrawals and distance in the context (phase 2, P-022)
+Read in part only (abstract or excerpts), to be read in full before they are cited in a paper.
+- Kwon. *Reclaim Evaluation: A Lossy Memory Is Worse Than an Empty One.* arXiv:2606.25449, 2026. In one 8B model, a generic correction works better when the error is pushed back behind unrelated text: the opposite of our prediction for the distance.
+- Wang. *A One-Line Warning Steers Language Models Unevenly.* SSRN 7822679, 2026. Strength of a warning placed after the text; on known facts, models check the fact and do not obey the label. Reason for our invented objects.
+- Aluguvelly. *What Remains After Retraction? Evidence Withdrawal in Medical VLMs.* arXiv:2612.11284, 2026.
+- Shnaidman. *Reset Is Not Recovery: Evaluating Recoverability from False Conversational Context via Sycophancy Hysteresis.* arXiv:2609.33672, 2026.
+- García. *Which Number Is Sticky? What Survives Source Withdrawal in Sequential LLM Financial Analysis.* SSRN 7411618, 2026.
+- *Clarification Is Not Correction: LLMs Fail to Let Go.* arXiv:2609.25337, 2026. The same information in another order.
+- Ni. *Position Matters More Than Channel: Talking a Language Model Out of a Correct Answer.* arXiv:2610.34809, 2026.
+- Li, Wu, Chen, Zheng. *Same Answer, Different Future: Dissociating Belief Content and Evidence Weight in Language Models.* arXiv:2611.07913, 2026.
+
 ## Data
 - Yang et al. *HotpotQA: A dataset for diverse, explainable multi-hop question answering.* EMNLP 2018.
 - Trivedi et al. *MuSiQue: Multihop questions via single-hop question composition.* TACL 2022.
