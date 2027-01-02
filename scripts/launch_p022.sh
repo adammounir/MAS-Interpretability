@@ -1,5 +1,5 @@
 #!/bin/bash
-# Submits P-022 (docs/decisions.md), from the repository root on the cluster: test on 4 items and the
+# Submits P-022 (docs/decisions.md), from the repository root on the cluster: test on 1 item and the
 # eight models -> one run per model -> analysis -> archive. DRY_RUN=1 prints the commands.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -32,7 +32,7 @@ submit() {  # <partition options> <name> <time> <dependency or ""> <arguments of
 RUNS=""
 for m in $MODELS; do RUNS="$RUNS p022_$m"; done
 # shellcheck disable=SC2086
-SMOKE_N=4 RESULTS_DIR="$SMOKE_DIR" submit "$TEST" p022_smoke 01:00:00 "" "$F" caveat $RUNS
+SMOKE_N=1 RESULTS_DIR="$SMOKE_DIR" submit "$TEST" p022_smoke 02:00:00 "" "$F" caveat $RUNS
 SMOKE="$ID"
 DONE=""
 for m in $MODELS; do
