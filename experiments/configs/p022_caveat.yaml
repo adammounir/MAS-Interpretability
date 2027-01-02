@@ -1,0 +1,14 @@
+# P-022 (docs/decisions.md): does a warning about a source wear off with distance? Immutable once results exist.
+protocol_version: 9
+seed: 0
+defaults: {load: 4bit, batch_size: {none: 64, long: 8}, part: behaviour, n_items: 288, n_memory: 96, n_calibration: 96, target: 0.85}
+analysis: {n_boot: 10000, min_mass: 0.5, min_near: 0.6, keep_effect: 0.8, min_memory: 0.8, min_models: 5, keep: 0.667, drop: 0.333}
+runs:
+  p022_qwen: {model: Qwen/Qwen2.5-7B-Instruct}
+  p022_granite: {model: ibm-granite/granite-3.1-8b-instruct}
+  p022_olmo: {model: allenai/OLMo-2-1124-7B-Instruct}
+  p022_mistral: {model: mistralai/Mistral-7B-Instruct-v0.3}
+  p022_falcon: {model: tiiuae/Falcon3-7B-Instruct}
+  p022_yi: {model: 01-ai/Yi-1.5-9B-Chat}
+  p022_apertus: {model: swiss-ai/Apertus-8B-Instruct-2509}
+  p022_glm: {model: zai-org/glm-4-9b-chat-hf}

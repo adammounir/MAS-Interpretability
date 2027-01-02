@@ -11,6 +11,7 @@
 #   sbatch [options] scripts/run_relay.sbatch <config> fever <run name> [more] | fever_gate | analyze_fever <step>  (P-018)
 #   sbatch [options] scripts/run_relay.sbatch <config> heads <run name> [more] | analyze_heads  (P-019)
 #   sbatch [options] scripts/run_relay.sbatch <config> forms <run name> [more] | analyze_forms  (P-020)
+#   sbatch [options] scripts/run_relay.sbatch <config> caveat <run name> [more] | analyze_caveat  (P-022)
 #   sbatch [options] scripts/run_relay.sbatch - archive <name> <folders of results/>
 # SMOKE_N=8 RESULTS_DIR=<other folder>: a test on the first 8 questions, never in results/.
 # Paths come from .env (MASINTERP_VENV, HF_HOME), as in run_notebook.sbatch. Finished cells are kept, so
@@ -24,7 +25,7 @@ set -euo pipefail
 cd "${SLURM_SUBMIT_DIR:-$(pwd)}"
 # Some `sh` nodes have a GPU that this torch build does not support: go back in the queue, elsewhere.
 case "${2:-}" in
-run | pilot | prepare | credit | fever | heads | forms)
+run | pilot | prepare | credit | fever | heads | forms | caveat)
     GPU="$(nvidia-smi --query-gpu=name --format=csv,noheader || true)"
     # RTX 20 (half precision without bf16): only for the tests, so that all results share one precision
     [ -n "${SMOKE_N:-}" ] && [[ "$GPU" = *"RTX 20"* ]] && GPU="$GPU, as good as RTX 30 for a test"
@@ -86,7 +87,7 @@ elif [ "$MODE" = analyze_coupled ]; then
     python -m scripts.analyze_coupled --config "$CONFIG" --results "$RESULTS" --step "$1"
 elif [ "$MODE" = analyze_fresh ]; then
     python -m scripts.analyze_fresh --config "$CONFIG" --results "$RESULTS" --step "$1"
-elif [ "$MODE" = fever ] || [ "$MODE" = heads ] || [ "$MODE" = forms ]; then
+elif [ "$MODE" = fever ] || [ "$MODE" = heads ] || [ "$MODE" = forms ] || [ "$MODE" = caveat ]; then
     nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
     for RUN in "$@"; do
         [ -f "$RESULTS/$RUN/DONE" ] || python -m "scripts.run_$MODE" --config "$CONFIG" --results "$RESULTS" --run "$RUN" ${SMOKE_N:+--n "$SMOKE_N"}
@@ -99,6 +100,8 @@ elif [ "$MODE" = analyze_heads ]; then
     python -m scripts.analyze_heads --config "$CONFIG" --results "$RESULTS"
 elif [ "$MODE" = analyze_forms ]; then
     python -m scripts.analyze_forms --config "$CONFIG" --results "$RESULTS"
+elif [ "$MODE" = analyze_caveat ]; then
+    python -m scripts.analyze_caveat --config "$CONFIG" --results "$RESULTS"
 elif [ "$MODE" = archive ]; then
     bash scripts/archive_results.sh "$@"
 elif [ "$MODE" = pilot ]; then
