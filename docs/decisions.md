@@ -822,3 +822,26 @@ Code of commit 88dd665, RTX 3080, 4.3 GPU-h in all. 8 models, 360 items per fami
 - **After this.** If the question is kept, the experiment inside the models is written before its runs, on new items.
 - **Cost.** About 8600 inputs per model, 5400 of them of about 2000 tokens: about 6 GPU-h for the eight models at the speed of P-020. A test on 4 items and the eight models comes first; only its speed, its memory and the lengths are read.
 - **Change to the test only (2027-01-02, before any run).** The first test (232077) fell on an RTX 2080 Ti, where this precision is emulated and about ten times slower; it would have passed its time limit. It was cancelled with the jobs that waited for it. It had read one model on 4 test items, and nothing of it was looked at but the log. The new test has 1 item per model, and a check without a GPU (`scripts/check_caveat_tokens.py`) goes through all the items for the eight tokenizers. Questions, sizes and rules are unchanged.
+
+### P-022 - Results (read 2027-01-02, jobs 232093 to 232102, rules unchanged): *partial*, the prediction holds in 2 valid models of 6
+Code of commit 8b17c01, RTX 3080, 7.2 GPU-h in all (about 6 were announced). 8 models, 288 items. The means, the intervals of *kept* and the verdicts were computed again from the raw answers by a separate script: same means, same eight verdicts.
+
+- **Validity.** 6 valid models (5 were needed). Granite and Apertus are not: with the warning before the messages and the question at once, they do not follow it (F 0.55 and 0.49).
+- **First question: *wears off only after* in 2 valid models of 6 (Mistral, Yi), so the question is *partial***: exactly one third, the lowest value that is not *dropped*. The four others give four different verdicts, one of them the opposite of the prediction (GLM). The prediction is not supported as a general statement about these models.
+
+| Model | F before, near to far | Kept before [95%] | F after, near to far | Kept after [95%] | F far, before - after | Verdict | Second question |
+|---|---|---|---|---|---|---|---|
+| Qwen | 0.81 to 0.72 | 0.70 [0.60, 0.82] | 0.94 to 0.70 | 0.45 [0.39, 0.52] | +0.019 [-0.023, +0.061] | *recency is enough* | *remembered, not used* |
+| Granite | 0.55 to 0.70 | - | 0.78 to 0.63 | - | +0.071 [+0.035, +0.108] | *not testable* | - |
+| OLMo | 0.93 to 0.65 | 0.35 [0.29, 0.41] | 0.75 to 0.57 | 0.28 [0.20, 0.37] | +0.078 [+0.049, +0.108] | *wears off in both* | *remembered, not used* |
+| Mistral | 0.92 to 0.91 | 0.98 [0.92, 1.04] | 0.82 to 0.66 | 0.50 [0.41, 0.59] | +0.255 [+0.220, +0.288] | *wears off only after* | *unclear* |
+| Falcon | 0.74 to 0.68 | 0.75 [0.62, 0.90] | 0.81 to 0.73 | 0.76 [0.66, 0.87] | -0.050 [-0.090, -0.009] | *unclear* | - |
+| Yi | 0.78 to 0.70 | 0.74 [0.60, 0.88] | 0.71 to 0.56 | 0.30 [0.20, 0.43] | +0.138 [+0.099, +0.175] | *wears off only after* | *remembered, not used* |
+| Apertus | 0.49 to 0.47 | - | 0.57 to 0.69 | - | -0.213 [-0.250, -0.176] | *not testable* | - |
+| GLM | 0.84 to 0.59 | 0.27 [0.20, 0.34] | 0.78 to 0.68 | 0.64 [0.54, 0.75] | -0.086 [-0.111, -0.061] | *wears off only before* | *remembered, not used* |
+
+- **Second question.** Of the five valid models where the warning placed after wears off, four still say what each source said and whom the warning is about in more than 0.80 of the cases, far from the question: *remembered, not used* (Qwen, OLMo, Yi, GLM). Mistral is *unclear* (what was said: 0.74).
+- **Seen after the fact (not planned, no conclusion rests on it).** (1) What the valid models share is the distance, not the order: the effect of a warning placed after is smaller far than near in 6 of 6 (upper bound of *kept* below 1), and of a warning placed before in 5 of 6 (not Mistral). (2) Asking to take the warning into account adds something far from the question in Qwen only (+0.125 [0.02, 0.23]); the five other intervals contain 0. (3) With a remark in place of the warning ("Anna is sometimes late"), placed before the messages and without unrelated lines, the six valid models choose the source that is *named* in 0.65 to 0.78 of the cases. So naming a source first pulls the answer towards it, and the numbers of *before* mix this pull with the warning.
+- **What may be said.** In short invented texts, with 2000 unrelated tokens, a one-line warning about a source often loses a large part of its effect, and four models of five still remember it then. Whether the place of the warning matters depends on the model.
+- **What may not be said.** That a warning wears off only when it comes after the message; that the order never matters; anything about the inside of the models.
+- **What follows from the rule.** Only Mistral and Yi could be studied further for this question. Nothing is started: two models that were picked by their result are a weak base for a general claim, and the domain of phase 2 is being chosen again.
